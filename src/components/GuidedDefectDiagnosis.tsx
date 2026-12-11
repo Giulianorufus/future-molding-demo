@@ -18,12 +18,13 @@ type Props = {
   severity: string
   result: CalculationResult | null
   activeRecipe?: RecipeSnapshot | null
+  stampataId?: string | null
   volumeCm3: number | null
   pressId: string | null
   materialId: string | null
 }
 
-export default function GuidedDefectDiagnosis({ defectId, severity, result, volumeCm3, pressId, materialId, gateHintKey, defectPoint, drawingFileName, activeRecipe }: Props) {
+export default function GuidedDefectDiagnosis({ defectId, severity, result, volumeCm3, pressId, materialId, gateHintKey, defectPoint, drawingFileName, activeRecipe, stampataId }: Props) {
   const guide = getDefectGuide(defectId)
   const [answers, setAnswers] = useState<DiagnosticAnswers>({})
   const [confirmedHint, setConfirmedHint] = useState<string>()
@@ -156,7 +157,7 @@ export default function GuidedDefectDiagnosis({ defectId, severity, result, volu
       <p className="mt-1">Domande e ordine delle verifiche sono regole qualitative di Future Molding. Le condizioni di prova dipendono dal grado materiale e dai limiti di pressa e stampo.</p>
     </details>
   </section>
-    <DefectOutcomeLog defectId={guide.id} pressId={pressId} materialId={materialId} result={result} activeRecipe={activeRecipe}
+    <DefectOutcomeLog defectId={guide.id} pressId={pressId} materialId={materialId} result={result} activeRecipe={activeRecipe} stampataId={stampataId}
       evidence={{ fileName: drawingFileName, point: defectPoint, observations: recordedObservations }}
       trial={trial ? { ...trial, parameter, unit } : null} />
   </>

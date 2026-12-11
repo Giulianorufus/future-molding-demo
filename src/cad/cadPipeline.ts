@@ -6,8 +6,13 @@ import { Vector3 } from 'three'
 import { usePressStore } from '@/stores/pressStore'
 import { useMaterialStore } from '@/stores/materialStore'
 import { useDefectsStore } from '@/stores/defectsStore'
+import { hashDrawing } from '@/engine/integrity'
 
-export async function startCadPipeline(file: File, drawingId?: string) {
+export async function startCadPipeline(
+  file: File,
+  drawingId?: string,
+  archived?: { stampataId: string; verifiedGeometryHash: string },
+) {
   const current = useDrawingStore.getState()
   const urls = new Set([current.viewerUrl, current.glbUrl, current.previewUrl])
   current.reset()
@@ -22,14 +27,12 @@ export async function startCadPipeline(file: File, drawingId?: string) {
   const set = current.setResult
   set({
     sourceFileName: file.name, activeDrawingId: drawingId ?? null, conversionId,
+    stampataId: archived?.stampataId ?? conversionId,
     conversionStatus: 'converting', conversionMessage: 'Analisi del disegno in corso…',
   })
 
   // Fingerprint originals, never the temporary preview. Do not block rendering without Web Crypto.
-  const hashPromise = globalThis.crypto?.subtle && typeof file.arrayBuffer === 'function'
-    ? file.arrayBuffer().then(async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
-      byte => byte.toString(16).padStart(2, '0')).join('')).catch(() => null)
-    : Promise.resolve(null)
+  const hashPromise = archived ? Promise.resolve(archived.verifiedGeometryHash) : hashDrawing(file)
   const fail = (err: unknown) => {
     if (active()) set({
       conversionStatus: 'error', conversionMessage: err instanceof Error ? err.message : String(err),

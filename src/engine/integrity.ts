@@ -32,3 +32,13 @@ function bufferToHex(buf: ArrayBufferLike) {
   }
   return s;
 }
+
+/** Content identity for original drawings; never hash an object URL or a file name. */
+export async function hashDrawing(blob: Blob): Promise<string | null> {
+  if (!globalThis.crypto?.subtle || typeof blob.arrayBuffer !== 'function') return null;
+  try {
+    return bufferToHex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  } catch {
+    return null;
+  }
+}

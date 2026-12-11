@@ -59,6 +59,7 @@ interface Props {
   materialId?: string | null
   result?: CalculationResult | null
   activeRecipe?: RecipeSnapshot | null
+  stampataId?: string | null
 }
 
 interface OutcomeSubmission {
@@ -131,7 +132,7 @@ function OutcomeForm({ trial, saveOutcome }: { trial?: Trial | null; saveOutcome
   )
 }
 
-export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence, activeRecipe }: Props) {
+export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence, activeRecipe, stampataId }: Props) {
   const [records, setRecords] = useState(() => {
     try {
       return readDefectOutcomes()
@@ -140,10 +141,11 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
     }
   })
   const [backupStatus, setBackupStatus] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const recipe = result ? buildOperatorRecipeView(result) : null
   const recipeSnapshot = recipe ? Object.fromEntries(recipeFields.map(({ key }) => [key, recipe[key]])) : null
   // An unsubmitted result belongs to this exact trial and observation context, not the next one.
-  const draftKey = JSON.stringify([defectId, pressId, materialId, recipeSnapshot, trial ?? null, evidence ?? null, activeRecipe?.meta.timestampISO ?? null])
+  const draftKey = JSON.stringify([defectId, pressId, materialId, recipeSnapshot, trial ?? null, evidence ?? null, activeRecipe?.meta.timestampISO ?? null, stampataId ?? null])
 
   function saveOutcome({ change, status, notes, restored, appliedTrial }: OutcomeSubmission) {
     try {
@@ -153,6 +155,7 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
         notes: notes.trim() || null,
         metadata: {
           action: change,
+          ...(stampataId ? { stampataId } : {}),
           ...(appliedTrial ? { appliedTrial } : {}),
           restored,
           defectId,
@@ -182,7 +185,8 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
     }
   }
 
-  const matchingRecords = records?.filter(record => record.metadata?.defectId === defectId)
+  const matchingRecords = records?.filter(record => record.metadata?.defectId === defectId &&
+    (!stampataId || showAll || record.metadata?.stampataId === stampataId))
 
   return (
     <section aria-labelledby="defect-outcome-heading" className="rounded-xl border border-slate-200 bg-white p-4">
@@ -214,6 +218,11 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
         </div>
         {backupStatus && <p role="status">{backupStatus}</p>}
       </details>
+      {stampataId && <label className="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={showAll} onChange={event => setShowAll(event.target.checked)} />
+        Mostra anche le prove delle altre stampate per questo difetto
+      </label>}
+      {stampataId && records !== null && !matchingRecords?.length && <p className="mt-2 text-sm">Nessuna prova nel filtro corrente.</p>}
       {records === null && <p className="mt-3 text-sm" role="alert">Registro locale non leggibile.</p>}
       {!!matchingRecords?.length && (
         <ul aria-label="Esiti registrati per questo difetto" className="mt-4 max-h-72 space-y-3 overflow-y-auto text-sm">

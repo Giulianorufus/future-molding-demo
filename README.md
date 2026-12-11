@@ -30,8 +30,14 @@ Prima di distribuirla verificare il pacchetto sul sistema operativo di destinazi
 
 1. Apri il Wizard e carica un disegno STEP/IGES, un GLB autonomo in unità glTF o uno STL in millimetri. L'area XY è un'approssimazione, non la sagoma nell'asse di apertura.
    Il file resta in **Disegni**; riaprirlo avvia una nuova stampata. La ricetta
-   non viene ripristinata da sola al riavvio: ricalcola dalla configurazione o usa
-   l'esportazione già salvata.
+   non viene ripristinata automaticamente al riavvio. Dopo il calcolo usa
+   **Salva stampata** e assegna un nome: **Disegni → Stampate salvate** riapre
+   il disegno originale e ricalcola la ricetta con stampo, pressa, vite,
+   materiale e attacchi salvati. Puoi scaricare separatamente la ricetta
+   archiviata invariata, anche se il ricalcolo non è disponibile.
+   Ogni salvataggio conserva una versione; le prove della stessa stampata
+   restano collegate. Le prove precedenti senza collegamento restano
+   consultabili nel registro generale. L’archivio è locale al browser.
 2. Configura stampo: cavita', sistema di alimentazione e, per canale freddo, canali/materozza.
 3. Seleziona pressa, modello e diametro vite.
 4. Seleziona il materiale e calcola i parametri.

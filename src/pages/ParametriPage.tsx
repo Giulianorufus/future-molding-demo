@@ -1,11 +1,14 @@
 import { useParametriStore } from "../stores/parametriStore";
 import OperatorRecipePanel from "../components/OperatorRecipePanel";
 import SimilarCasesPanel from "../components/SimilarCasesPanel";
+import OpenedStampata from "../components/OpenedStampata";
+import { useDrawingStore } from "../stores/drawingStore";
 import { readRecipeProcessValues } from "../engine/recipeProcessValues";
 
 export default function ParametriPage() {
   const snapshot = useParametriStore(s => s.recipeSnapshot);
   const result = useParametriStore(s => s.result);
+  const converting = useDrawingStore(s => s.conversionStatus === "converting");
   const loading = useParametriStore(s => s.loading);
   const error = useParametriStore(s => s.error);
   const baseline = useParametriStore(s => s.baselineSnapshot);
@@ -21,9 +24,10 @@ export default function ParametriPage() {
 
   return <div className="p-4 sm:p-8">
     <h1 className="mb-8 text-3xl font-bold">Sintesi calcolo</h1>
+    <OpenedStampata />
     {loading && <p role="status">Calcolo in corso…</p>}
     {error && <p role="alert" className="text-red-700">Errore durante il calcolo: {error}</p>}
-    {!snapshot && !loading && !error && <p>Nessun calcolo per la stampata corrente. Completa il Wizard.</p>}
+    {!snapshot && !loading && !error && !converting && <p>Nessun calcolo per la stampata corrente. Completa il Wizard.</p>}
     {snapshot && result && <div className="fm-card max-w-7xl p-4 sm:p-6">
       <OperatorRecipePanel result={result} />
       <section className="mt-4" data-testid="gate-freeze-panel">

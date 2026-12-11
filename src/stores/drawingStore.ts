@@ -4,6 +4,7 @@ import type { InjectionGate } from '@/types/injectionGate'
 export type DrawingState = {
   sourceFileName: string | null
   activeDrawingId?: string | null
+  stampataId?: string | null
   geometryHash?: string | null
   areaBasis?: 'bounding-box' | 'unavailable'
   glbUrl: string | null
@@ -57,10 +58,11 @@ export function getRecipeDrawingKey(drawing: DrawingState): string {
 
 export const useDrawingStore = create<DrawingState>((set) => ({
   sourceFileName: null,
-      activeDrawingId: null,
-      mesh: null,
-      geometryHash: null,
-      areaBasis: undefined,
+  activeDrawingId: null,
+  stampataId: null,
+  mesh: null,
+  geometryHash: null,
+  areaBasis: undefined,
   glbUrl: null,
   viewerUrl: null,
   volumeCm3: null,
@@ -166,6 +168,7 @@ export const useDrawingStore = create<DrawingState>((set) => ({
     set({
       sourceFileName: null,
       activeDrawingId: null,
+      stampataId: null,
       mesh: null,
       geometryHash: null,
       areaBasis: undefined,

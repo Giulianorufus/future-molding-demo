@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import ExportRecipeButton from './ExportRecipeButton'
+import SaveStampata from './SaveStampata'
+import { useDrawingStore } from '@/stores/drawingStore'
 import { useParametriStore } from '../stores/parametriStore'
 import type { CalculationResult } from '../core/calcEngine'
 import { buildOperatorRecipeView } from './operatorRecipe/buildOperatorRecipeView'
@@ -29,6 +31,7 @@ function Metric({ label, value, source, highlight = false }: { label: string; va
 }
 
 export default function OperatorRecipePanel({ result, compatibility }: OperatorRecipePanelProps) {
+  const stampataId = useDrawingStore(s => s.stampataId)
   const snapshot = useParametriStore(s => s.recipeSnapshot);
   const press = snapshot?.press?.model;
   const material = snapshot?.material?.name;
@@ -53,7 +56,10 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
             {[press, recipe.screwDiameterMm === null ? null : 'Vite Ø ' + show(recipe.screwDiameterMm, 'mm'), material].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <ExportRecipeButton />
+        <div className="flex flex-wrap items-start gap-2">
+          <ExportRecipeButton />
+          {stampataId && <SaveStampata key={stampataId} />}
+        </div>
       </div>
 
       {recipe.warnings.length > 0 && (
