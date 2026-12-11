@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { materialCatalog } from '@/data/materialCatalog'
+import { materialLibrary } from '@/data/materialLibrary'
 
 export type MaterialSpec = {
   id: string
   name: string
-  densityGPerCm3: number
+  densityGPerCm3?: number
   meltIndex: number | null
   recommendedTemperatureC: number | null
 }
@@ -18,7 +19,10 @@ export type MaterialState = {
 
 export const useMaterialStore = create<MaterialState>((set) => ({
   selectedMaterialId: null,
-  catalog: Object.fromEntries(materialCatalog.map(material => [material.id, material])),
+  catalog: Object.fromEntries(materialCatalog.map(({ id, name }) => [id, {
+    id, name, densityGPerCm3: materialLibrary.byId(id)?.density_g_cm3,
+    meltIndex: null, recommendedTemperatureC: null,
+  } satisfies MaterialSpec])),
   setCatalog(catalog) {
     set({ catalog })
   },
