@@ -82,6 +82,17 @@ test('STEP reale, ricetta iniziale e prova correttiva da Difetti', async ({ page
   await expect(diagnosis.getByText('3 → 3.15 s', { exact: false })).toBeVisible();
   const log = page.getByRole('region', { name: 'Registro delle prove' });
   await log.getByRole('checkbox', { name: /Ho provato la modifica proposta/ }).check();
+  await log.getByLabel('Esito in pressa').selectOption('FAILED');
+  await log.getByLabel('Note sulla prova').fill('Nota riferita alla prima proposta');
+  await diagnosis.getByLabel('Massimo validato (s)').fill('3.2');
+  await expect(diagnosis.getByText('3 → 3.2 s', { exact: false })).toBeVisible();
+  await log.getByRole('checkbox', { name: /Ho provato la modifica proposta/ }).check();
+  await expect(log.getByLabel('Esito in pressa')).toHaveValue('');
+  await expect(log.getByLabel('Note sulla prova')).toHaveValue('');
+  await expect(log.getByRole('button', { name: 'Salva esito' })).toBeDisabled();
+
+  await diagnosis.getByLabel('Massimo validato (s)').fill('3.15');
+  await log.getByRole('checkbox', { name: /Ho provato la modifica proposta/ }).check();
   await log.getByLabel('Esito in pressa').selectOption('PARTIAL_SUCCESS');
   await log.getByRole('button', { name: 'Salva esito' }).click();
   await expect(log.getByText(/Migliorato.*Tempo di mantenimento 3 → 3,15 s/)).toBeVisible();

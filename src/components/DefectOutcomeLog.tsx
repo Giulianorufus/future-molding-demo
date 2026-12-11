@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { knowledgeOutcomeSchema, type KnowledgeOutcomeSchema } from '@/engine/knowledge/knowledgeOutcome.schema'
 import type { CalculationResult } from '@/core/calcEngine'
 import { buildOperatorRecipeView } from './operatorRecipe/buildOperatorRecipeView'
@@ -63,78 +63,46 @@ function readOutcomes() {
   return outcomeLogSchema.parse(JSON.parse(localStorage.getItem(storageKey) ?? '[]'))
 }
 
-export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence }: Props) {
-  const [records, setRecords] = useState(() => {
-    try {
-      return readOutcomes()
-    } catch {
-      return null
-    }
-  })
-  const [testedTrial, setTestedTrial] = useState('')
-  const trialKey = trial ? JSON.stringify(trial) : ''
-  const trialApplied = Boolean(trialKey && testedTrial === trialKey)
-  useEffect(() => { setTestedTrial('') }, [trialKey])
+interface OutcomeSubmission {
+  change: string
+  status: KnowledgeOutcomeSchema['status']
+  notes: string
+  restored: boolean
+  appliedTrial: Trial | null
+}
+
+function OutcomeForm({ trial, saveOutcome }: { trial?: Trial | null; saveOutcome: (draft: OutcomeSubmission) => boolean }) {
+  const [trialApplied, setTrialApplied] = useState(false)
   const [action, setAction] = useState('')
   const [status, setStatus] = useState<KnowledgeOutcomeSchema['status'] | ''>('')
   const [notes, setNotes] = useState('')
   const [restored, setRestored] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState(false)
+  const [saveResult, setSaveResult] = useState<'success' | 'error' | null>(null)
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const change = action.trim() || (trialApplied && trial
-      ? `${trial.parameter} ${recipeNumber.format(trial.before)} → ${recipeNumber.format(trial.after)} ${trial.unit}`
+    const appliedTrial = trialApplied ? trial ?? null : null
+    const change = action.trim() || (appliedTrial
+      ? `${appliedTrial.parameter} ${recipeNumber.format(appliedTrial.before)} → ${recipeNumber.format(appliedTrial.after)} ${appliedTrial.unit}`
       : '')
     if (!change || !status) return
-
-    try {
-      const recipe = result ? buildOperatorRecipeView(result) : null
-      const recipeSnapshot = recipe
-        ? Object.fromEntries(recipeFields.map(({ key }) => [key, recipe[key]]))
-        : null
-      const record: KnowledgeOutcomeSchema = {
-        id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
-        status,
-        notes: notes.trim() || null,
-        metadata: {
-          action: change,
-          ...(trialApplied && trial ? { appliedTrial: trial } : {}),
-          restored,
-          defectId,
-          pressId,
-          materialId,
-          recipeSnapshot,
-          ...(evidence && (evidence.fileName || evidence.point || evidence.observations.length) ? { evidence } : {}),
-          createdAtISO: new Date().toISOString(),
-        },
-      }
-      const next = [record, ...readOutcomes()]
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      setRecords(next)
-      setAction('')
-      setTestedTrial('')
-      setNotes('')
-      setRestored(false)
-      setStatus('')
-      setError(false)
-      setMessage('Esito salvato su questo dispositivo.')
-    } catch {
-      setError(true)
-      setMessage('Impossibile salvare l’esito. Il registro locale potrebbe essere pieno o non disponibile.')
+    if (!saveOutcome({ change, status, notes, restored, appliedTrial })) {
+      setSaveResult('error')
+      return
     }
+    setAction('')
+    setTrialApplied(false)
+    setNotes('')
+    setRestored(false)
+    setStatus('')
+    setSaveResult('success')
   }
 
-  const matchingRecords = records?.filter(record => record.metadata?.defectId === defectId)
-
   return (
-    <section aria-labelledby="defect-outcome-heading" className="rounded-xl border border-slate-200 bg-white p-4">
-      <h2 id="defect-outcome-heading" className="text-lg font-semibold">Registro delle prove</h2>
-      <p className="mt-1 text-sm text-slate-600">Annota cosa hai provato in pressa. Il registro è salvato in questo browser. Se il calcolo è disponibile, salva anche i parametri mostrati dall’app in questo momento.</p>
+    <>
       <form onSubmit={save} className="mt-3 grid gap-3 text-sm">
         {trial && <label className="flex items-center gap-2">
-          <input type="checkbox" checked={trialApplied} onChange={event => setTestedTrial(event.target.checked ? trialKey : '')} />
+          <input type="checkbox" checked={trialApplied} onChange={event => setTrialApplied(event.target.checked)} />
           Ho provato la modifica proposta ({trial.parameter.toLowerCase()} {recipeNumber.format(trial.before)} → {recipeNumber.format(trial.after)} {trial.unit})
         </label>}
         <label className="grid gap-1">{trialApplied ? 'Dettagli sulla modifica provata' : 'Modifica provata'}
@@ -159,7 +127,60 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
           Salva esito
         </button>
       </form>
-      {message && <p className="mt-3 text-sm" role={error ? 'alert' : 'status'}>{message}</p>}
+      {saveResult === 'success' && <p className="mt-3 text-sm" role="status">Esito salvato su questo dispositivo.</p>}
+      {saveResult === 'error' && <p className="mt-3 text-sm" role="alert">Impossibile salvare l’esito. Il registro locale potrebbe essere pieno o non disponibile.</p>}
+    </>
+  )
+}
+
+export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence }: Props) {
+  const [records, setRecords] = useState(() => {
+    try {
+      return readOutcomes()
+    } catch {
+      return null
+    }
+  })
+  const recipe = result ? buildOperatorRecipeView(result) : null
+  const recipeSnapshot = recipe ? Object.fromEntries(recipeFields.map(({ key }) => [key, recipe[key]])) : null
+  // An unsubmitted result belongs to this exact trial and observation context, not the next one.
+  const draftKey = JSON.stringify([defectId, pressId, materialId, recipeSnapshot, trial ?? null, evidence ?? null])
+
+  function saveOutcome({ change, status, notes, restored, appliedTrial }: OutcomeSubmission) {
+    try {
+      const record: KnowledgeOutcomeSchema = {
+        id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+        status,
+        notes: notes.trim() || null,
+        metadata: {
+          action: change,
+          ...(appliedTrial ? { appliedTrial } : {}),
+          restored,
+          defectId,
+          pressId,
+          materialId,
+          recipeSnapshot,
+          ...(evidence && (evidence.fileName || evidence.point || evidence.observations.length) ? { evidence } : {}),
+          createdAtISO: new Date().toISOString(),
+        },
+      }
+      const next = [record, ...readOutcomes()]
+      localStorage.setItem(storageKey, JSON.stringify(next))
+      setRecords(next)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const matchingRecords = records?.filter(record => record.metadata?.defectId === defectId)
+
+  return (
+    <section aria-labelledby="defect-outcome-heading" className="rounded-xl border border-slate-200 bg-white p-4">
+      <h2 id="defect-outcome-heading" className="text-lg font-semibold">Registro delle prove</h2>
+      <p className="mt-1 text-sm text-slate-600">Annota cosa hai provato in pressa. Il registro è salvato in questo browser. Se il calcolo è disponibile, salva anche i parametri mostrati dall’app in questo momento.</p>
+      <p className="mt-1 text-sm text-slate-600">Salva l’esito prima di cambiare prova o risposte: il modulo non salvato si svuota, lo storico resta.</p>
+      <OutcomeForm key={draftKey} trial={trial} saveOutcome={saveOutcome} />
       {records === null && <p className="mt-3 text-sm" role="alert">Registro locale non leggibile.</p>}
       {!!matchingRecords?.length && (
         <ul aria-label="Esiti registrati per questo difetto" className="mt-4 max-h-72 space-y-3 overflow-y-auto text-sm">
