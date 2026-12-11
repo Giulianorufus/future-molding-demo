@@ -16,18 +16,18 @@ export default function Step2Press({ onNext, onBack }: { onNext?: () => void; on
     return map
   }, [entries])
 
-  const [brand, setBrand] = useState<string | null>(null)
+  const [brand, setBrand] = useState<string | null>(() => selectedPressId?.split('-')[0] ?? null)
   const models = brand ? brands[brand] ?? [] : []
 
   const selectedPress = catalog[selectedPressId ?? ''] ?? null
 
-  const canNext = !!(selectedPress && selectedPress.screwDiameters && selectedPress.screwDiameters.length > 0)
+  const canNext = !!(selectedPress && models.some(model => model.id === selectedPress.id) && selectedScrewDiameter_mm && selectedPress.screwDiameters.includes(selectedScrewDiameter_mm))
 
   return (
     <div className="flex flex-col gap-4">
       <div>
         <label className="block text-blue-800 font-semibold mb-2">Marca</label>
-        <select className="border p-2 rounded w-full" value={brand ?? ''} onChange={(e) => setBrand(e.target.value || null)}>
+        <select className="border p-2 rounded w-full" value={brand ?? ''} onChange={(e) => { setBrand(e.target.value || null); selectPress(null) }}>
           <option value="">Seleziona marca</option>
           {Object.keys(brands).map((b) => (
             <option key={b} value={b}>{b.toUpperCase()}</option>

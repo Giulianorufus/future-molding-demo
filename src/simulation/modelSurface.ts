@@ -22,8 +22,10 @@ export function collectModelSurface(model: THREE.Object3D): THREE.BufferGeometry
     }
     const index = geometry.getIndex()
     const count = index?.count ?? position.count
+    const reverse = transform.determinant() < 0
+    const vertex = (i: number) => offset + (index ? index.getX(i) : i)
     for (let i = 0; i + 2 < count; i += 3) {
-      indices.push(offset + (index ? index.getX(i) : i), offset + (index ? index.getX(i + 1) : i + 1), offset + (index ? index.getX(i + 2) : i + 2))
+      indices.push(vertex(i), vertex(i + (reverse ? 2 : 1)), vertex(i + (reverse ? 1 : 2)))
     }
   })
   if (!indices.length) return null

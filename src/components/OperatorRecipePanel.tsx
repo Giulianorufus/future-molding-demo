@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
 import ExportRecipeButton from './ExportRecipeButton'
-import { useDrawingStore } from '../stores/drawingStore'
-import { useMaterialStore } from '../stores/materialStore'
-import { usePressStore } from '../stores/pressStore'
+import { useParametriStore } from '../stores/parametriStore'
 import type { CalculationResult } from '../core/calcEngine'
 import { buildOperatorRecipeView } from './operatorRecipe/buildOperatorRecipeView'
 
@@ -31,11 +29,13 @@ function Metric({ label, value, source, highlight = false }: { label: string; va
 }
 
 export default function OperatorRecipePanel({ result, compatibility }: OperatorRecipePanelProps) {
-  const press = usePressStore((s) => s.selectedPressId ? s.catalog[s.selectedPressId]?.name : undefined)
-  const material = useMaterialStore((s) => s.selectedMaterialId ? s.catalog[s.selectedMaterialId]?.name : undefined)
-  const cavities = useDrawingStore((s) => s.cavityCount)
-  const confirmed = useDrawingStore((s) => s.cavityCountConfirmed)
-  const feed = useDrawingStore((s) => s.feedSystem)
+  const snapshot = useParametriStore(s => s.recipeSnapshot);
+  const press = snapshot?.press?.model;
+  const material = snapshot?.material?.name;
+  const mold = snapshot?.input?.mold;
+  const cavities = mold?.cavityCount;
+  const confirmed = mold?.cavityCountConfirmed;
+  const feed = mold?.feedSystem;
   const recipe = buildOperatorRecipeView(result)
   const dose = recipe.shotVolumeCm3 === null
     ? 'Dato non disponibile'
@@ -141,7 +141,7 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
           <h3 className="fm-panel-title">Configurazione stampo</h3>
           <div className="space-y-3 p-4 text-sm">
             <dl className="space-y-2">
-              <div><dt className="font-semibold">Numero cavità · configurazione stampo</dt><dd>{cavities}{confirmed ? '' : ' · da confermare'}</dd></div>
+              <div><dt className="font-semibold">Numero cavità · configurazione stampo</dt><dd>{cavities ?? '—'}{confirmed ? '' : ' · da confermare'}</dd></div>
               <div><dt className="font-semibold">Alimentazione</dt><dd>{feed === 'cold' ? 'Canale freddo' : feed === 'hot' ? 'Canale caldo' : 'Da confermare'}</dd></div>
             </dl>
             {compatibility}

@@ -10,7 +10,7 @@ import SimilarCasesPanel from '../../components/SimilarCasesPanel';
 import { useParametriStore } from '../../stores/parametriStore';
 
 describe('SimilarCasesPanel', () => {
-  test('renders seeded similar cases (DEV seed)', () => {
+  test('renders only cases with a signal from the active recipe', () => {
     // seed store
     const now = new Date().toISOString();
     const { bulkAddCases, clearCases } = useCaseStore.getState();
@@ -44,7 +44,7 @@ describe('SimilarCasesPanel', () => {
       },
     ]);
 
-    const snapshot = buildRecipeSnapshot({ projectName: 'q', input: {}, output: {} });
+    const snapshot = buildRecipeSnapshot({ projectName: 'q', material: {id: 'MAT_A'}, input: {}, output: {} });
     const query = buildCaseQueryFromSnapshot(snapshot);
     const results = useCaseStore.getState().findSimilar(query, 5);
     expect(results.length).toBeGreaterThanOrEqual(2);
@@ -57,7 +57,7 @@ describe('SimilarCasesPanel', () => {
     expect(mats.length).toBeGreaterThanOrEqual(1);
 
     // click first Applica button
-    const btns = screen.getAllByText('Applica');
+    const btns = screen.getAllByText('Usa come riferimento');
     expect(btns.length).toBeGreaterThanOrEqual(1);
     fireEvent.click(btns[0]);
 

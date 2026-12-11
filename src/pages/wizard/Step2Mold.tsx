@@ -16,7 +16,7 @@ export default function Step2Mold({ onNext, onBack }: { onNext?: () => void; onB
   const setResult = useDrawingStore((s) => s.setResult)
 
   const totalPartVolume = (partVolume ?? 0) * cavityCount
-  const totalProjectedArea = (partProjectedArea ?? 0) * cavityCount + (runnerProjectedAreaCm2 ?? 0)
+  const totalProjectedArea = (partProjectedArea ?? 0) * cavityCount + (feedSystem === 'cold' ? (runnerProjectedAreaCm2 ?? 0) : 0)
   const totalShotVolume = totalPartVolume + (feedSystem === 'cold' ? (runnerVolumeCm3 ?? 0) : 0)
 
   return (
@@ -84,7 +84,7 @@ export default function Step2Mold({ onNext, onBack }: { onNext?: () => void; onB
         <div>Volume pezzi/stampata: <strong>{totalPartVolume.toFixed(2)} cm³</strong></div>
         <div>Volume totale noto: <strong>{totalShotVolume.toFixed(2)} cm³</strong></div>
         <div>Area proiettata totale nota: <strong>{totalProjectedArea.toFixed(2)} cm²</strong></div>
-        {(feedSystem === 'unknown' || !cavityCountConfirmed) && <div className="mt-2 text-amber-700">Configurazione non completamente confermata: dose e forza di chiusura saranno considerate provvisorie.</div>}
+        {(feedSystem === 'unknown' || !cavityCountConfirmed || (feedSystem === 'cold' && (runnerVolumeCm3 == null || runnerProjectedAreaCm2 == null))) && <div className="mt-2 text-amber-700">Configurazione non completamente confermata: dose e forza di chiusura saranno considerate provvisorie.</div>}
       </div>
 
       <div className="flex justify-between">

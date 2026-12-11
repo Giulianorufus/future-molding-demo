@@ -7,6 +7,7 @@
  */
 import { calcolaParametri as calculateUnified } from '../engine/calcEngine'
 import { linearScrewSpeedToFlowCm3s } from '../engine/units/injectionFlow'
+import type { MoldInput } from '../engine/calcTypes'
 import type { CadAnalysisMeta } from '../types/cadAnalysisMeta'
 
 export type CalculationInput = {
@@ -15,6 +16,8 @@ export type CalculationInput = {
   shotVolumeCm3?: number
   projectedAreaCm2?: number
   cavityCount?: number
+  mold?: MoldInput
+  geometryHash?: string | null
   press?: {
     id: string
     tonnellaggio: number
@@ -79,6 +82,7 @@ export function calcolaParametri(input: CalculationInput, _context?: CalcContext
         ?? undefined,
       maxShotVolume_cm3: press?.maxShotVolumeCm3,
     },
+    mold: input.mold ?? { cavityCount: input.cavityCount },
     geometry: {
       volumePezzo_cm3: input.volumeCm3,
       volumeTotale_cm3: input.shotVolumeCm3 ?? input.volumeCm3,

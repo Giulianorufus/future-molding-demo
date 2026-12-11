@@ -1,8 +1,9 @@
 import path from 'path'
+import type { DrawingState } from '../../../src/stores/drawingStore'
 import { Page } from '@playwright/test'
 
 export type InjectOptions = {
-  drawing?: { glbUrl?: string; viewerUrl?: string; previewUrl?: string; volumeCm3?: number }
+  drawing?: Partial<DrawingState>
   pressId?: string
   materialId?: string
 }

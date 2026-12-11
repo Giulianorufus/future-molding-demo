@@ -1,124 +1,80 @@
-import { analyzeCADFile } from '@/lib/cadAnalysis';
-import { sanitizeFileName } from '@/utils/sanitizeFileName';
-import { useDrawingStore } from '@/stores/drawingStore';
-import { loadStepWithOcctAndAnalyze } from '@/cad/loaders/stepLoader';
+import { useDrawingStore } from '@/stores/drawingStore'
+import { exportGeometryToGlbUrl, loadStepWithOcctAndAnalyze } from '@/cad/loaders/stepLoader'
+import { loadGlbGeometry } from '@/cad/loaders/glbLoader'
+import { computeMeshVolume } from '@/cad/analyzers/meshVolume'
+import { Vector3 } from 'three'
+import { usePressStore } from '@/stores/pressStore'
+import { useMaterialStore } from '@/stores/materialStore'
+import { useDefectsStore } from '@/stores/defectsStore'
 
-function getFileExtension(filename: string): string {
-  return filename.substring(filename.lastIndexOf('.')).toLowerCase();
-}
+export async function startCadPipeline(file: File, drawingId?: string) {
+  const current = useDrawingStore.getState()
+  const urls = new Set([current.viewerUrl, current.glbUrl, current.previewUrl])
+  current.reset()
+  usePressStore.getState().selectPress(null)
+  useMaterialStore.getState().selectMaterial(null)
+  useDefectsStore.getState().reset()
+  for (const url of urls) if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
 
-function generateConversionId(): string {
-  return `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-}
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  const conversionId = crypto.randomUUID?.() ?? `cad-${Date.now()}-${Math.random()}`
+  const active = () => useDrawingStore.getState().conversionId === conversionId
+  const set = current.setResult
+  set({
+    sourceFileName: file.name, activeDrawingId: drawingId ?? null, conversionId,
+    conversionStatus: 'converting', conversionMessage: 'Analisi del disegno in corso…',
+  })
 
-export async function startCadPipeline(file: File) {
-  const drawing = useDrawingStore.getState();
-  try {
-    drawing.setResult({ isLoading: true, sourceFileName: file.name });
-  } catch (e) {
-    // ignore
+  // Fingerprint originals, never the temporary preview. Do not block rendering without Web Crypto.
+  const hashPromise = globalThis.crypto?.subtle && typeof file.arrayBuffer === 'function'
+    ? file.arrayBuffer().then(async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
+      byte => byte.toString(16).padStart(2, '0')).join('')).catch(() => null)
+    : Promise.resolve(null)
+  const fail = (err: unknown) => {
+    if (active()) set({
+      conversionStatus: 'error', conversionMessage: err instanceof Error ? err.message : String(err),
+      volumeCm3: null, viewerUrl: null, isLoading: false,
+    })
+  }
+  if (ext && ['step', 'stp', 'igs', 'iges'].includes(ext)) {
+    void Promise.all([loadStepWithOcctAndAnalyze(file, conversionId), hashPromise]).then(([result, geometryHash]) => {
+      if (!active()) return
+      if (result.volumeCm3 !== undefined && result.volumeCm3 === null) fail('STEP/IGES non leggibile. Nessuna ricetta calcolata.')
+      else set({ geometryHash })
+    }).catch(fail)
+    return
   }
 
-  const safeName = sanitizeFileName(file.name || 'upload');
-  const ext = getFileExtension(file.name);
-  const isStepOrIges = ['.step', '.stp', '.iges', '.igs'].includes(ext);
-
   try {
-    // For STEP/IGES files: start conversion in background, show placeholder
-    if (isStepOrIges) {
-      // Generate unique conversion ID for race condition protection
-      const conversionId = generateConversionId();
-      
-      // Set conversion status immediately (no await)
-      useDrawingStore.getState().setResult({
-        viewerUrl: null,
-        previewUrl: null,
-        glbUrl: null,
-        volumeCm3: null,
-        surfaceCm2: null,
-        boundingBox: null,
-        isLoading: false,
-        error: null,
-        conversionStatus: 'converting',
-        conversionMessage: 'Modello STEP caricato. Conversione GLB non ancora disponibile.',
-        conversionId,
-      });
+    let geometry
+    if (ext === 'glb') geometry = await loadGlbGeometry(file)
+    else if (ext === 'stl') {
+      const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader')
+      geometry = new STLLoader().parse(await file.arrayBuffer())
+    } else throw new Error('Formato non supportato. Usa STEP, IGES, GLB autonomo o STL in millimetri.')
 
-      // Kick off conversion in background (no await to avoid UI block)
-      loadStepWithOcctAndAnalyze(file, conversionId).catch((err) => {
-        console.warn('STEP/IGES conversion failed:', err);
-        // Only update error if this conversion is still current
-        const currentState = useDrawingStore.getState();
-        if (currentState.conversionId === conversionId) {
-          useDrawingStore.getState().setResult({
-            conversionStatus: 'error',
-            conversionMessage: `Conversione fallita: ${err?.message ?? String(err)}`,
-            isLoading: false,
-          });
-        }
-      });
-
-      console.debug('CAD LOAD (STEP/IGES)', { file: file.name, status: 'converting', conversionId });
-      return { success: true, result: null, viewerUrl: null, isConverting: true };
-    }
-
-    // For other formats (GLB, STL): use standard analysis
-    const result = await analyzeCADFile(file, (st) => {
-      // Optional progress can be used later to update UI
-    });
-
-    // compute thickness average if available
-    let thicknessAvg: number | null = null;
     try {
-      if ((result as any).thickness_map && Array.isArray((result as any).thickness_map) && (result as any).thickness_map.length) {
-        const arr = (result as any).thickness_map as number[];
-        thicknessAvg = arr.reduce((a, b) => a + b, 0) / arr.length;
-      } else if (result.thickness_min !== undefined && result.thickness_max !== undefined) {
-        thicknessAvg = (result.thickness_min + result.thickness_max) / 2;
+      geometry.computeBoundingBox()
+      const box = geometry.boundingBox?.getSize(new Vector3())
+      const volumeCm3 = computeMeshVolume(geometry)
+      const bboxVolume = box ? box.x * box.y * box.z / 1000 : 0
+      if (!box || !Number.isFinite(volumeCm3) || volumeCm3 <= 0 ||
+          !Number.isFinite(bboxVolume) || bboxVolume <= 0 || volumeCm3 > bboxVolume * 1.001) {
+        throw new Error('Geometria non valida: controlla scala e solidi chiusi.')
       }
-    } catch (_) {
-      thicknessAvg = null;
-    }
-
-    // Create a preview URL for the uploaded file as fallback viewerUrl (only for non-STEP files)
-    let viewerUrl: string | null = null;
-    try {
-      viewerUrl = URL.createObjectURL(file);
-    } catch (_) {
-      viewerUrl = null;
-    }
-
-    useDrawingStore.getState().setResult({
-      viewerUrl: viewerUrl,
-      previewUrl: null,
-      glbUrl: null,
-      volumeCm3: (result as any).volume ?? null,
-      surfaceCm2: (result as any).projectedArea_cm2 ?? (result as any).surface_area ?? null,
-      boundingBox: (result as any).bbox ?? null,
-      mesh: (result as any).meshes && (result as any).meshes.length > 0
-        ? (function () {
-            const m = (result as any).meshes[0];
-            const positions = m.positions instanceof Float32Array ? m.positions : (Array.isArray(m.positions) ? Float32Array.from(m.positions) : undefined);
-            const indices = m.indices ? (m.indices instanceof Uint32Array ? m.indices : Uint32Array.from(m.indices)) : undefined;
-            const bbox = (result as any).bbox ?? null
-            return { positions, indices, bbox_mm: bbox }
-          })()
-        : null,
-      isLoading: false,
-      error: null,
-      conversionStatus: 'ready',
-      conversionMessage: undefined,
-    });
-
-    console.debug('CAD LOAD RESULT', { file: file.name, viewerUrl, volumeCm3: (result as any).volume ?? null, surfaceCm2: (result as any).projectedArea_cm2 ?? (result as any).surface_area ?? null });
-    console.debug('STORE AFTER CAD', useDrawingStore.getState());
-
-    return { success: true, result, viewerUrl };
-  } catch (err: any) {
-    const msg = String(err?.message ?? err ?? 'Unknown analysis error');
-    try { useDrawingStore.getState().setResult({ error: msg, isLoading: false, conversionStatus: 'error' }); } catch (_) {}
-    return { success: false, error: msg };
+      const geometryHash = await hashPromise
+      if (!active()) return
+      const viewerUrl = await exportGeometryToGlbUrl(geometry)
+      if (!active()) { URL.revokeObjectURL(viewerUrl); return }
+      set({
+        viewerUrl, glbUrl: viewerUrl, geometryHash,
+        volumeCm3, surfaceCm2: box.x * box.y / 100, areaBasis: 'bounding-box',
+        boundingBox: { x: box.x, y: box.y, z: box.z },
+        conversionStatus: 'ready', conversionMessage: undefined, isLoading: false,
+      })
+    } finally { geometry.dispose() }
+  } catch (err) {
+    fail(err)
   }
 }
-
-export default startCadPipeline;
+export default startCadPipeline

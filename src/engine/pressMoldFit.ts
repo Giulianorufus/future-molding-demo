@@ -56,6 +56,9 @@ export function evaluatePressMoldFit(requiredClampTon: number, shotVolumeCm3: nu
   if (!shotKnown) reasons.push('Volume utile vite non documentato')
   else if (shotVolumeCm3 > press.shotVolumeCm3) reasons.push('Dose totale superiore al volume utile vite')
 
+  if (!mold?.footprintXmm || !mold?.footprintYmm) reasons.push('Ingombro stampo non verificato')
+  if (!mold?.heightMm) reasons.push('Altezza stampo non verificata')
+  if (!mold?.requiredOpeningMm) reasons.push('Apertura necessaria non verificata')
   if (mold?.footprintXmm && mold.footprintYmm) {
     if (!press.tieBarWidthMm || !press.tieBarHeightMm) reasons.push('Ingombro colonne pressa non documentato')
     else if (mold.footprintXmm > press.tieBarWidthMm || mold.footprintYmm > press.tieBarHeightMm) reasons.push('Impronta stampo superiore al passaggio tra colonne')

@@ -1,6 +1,8 @@
+import { Vector3 } from "three";
+import { computeMeshVolume } from "./analyzers/meshVolume";
 import { loadStlAndAnalyze } from "./loaders/stlLoader";
-import { loadGlbAndAnalyze } from "./loaders/glbLoader";
-import { loadStepWithOcctAndAnalyze } from "./loaders/stepLoader";
+import { loadGlbGeometry } from "./loaders/glbLoader";
+import { exportGeometryToGlbUrl, loadStepWithOcctAndAnalyze } from "./loaders/stepLoader";
 import type { CadAnalysisResult, CadFormat } from "./types";
 
 /**
@@ -51,24 +53,18 @@ export async function loadCadModel(file: File): Promise<CadAnalysisResult> {
     }
   }
 
-  if (format === "glb" || format === "gltf") {
+  if (format === "glb") {
+    const geometry = await loadGlbGeometry(file);
     try {
-      const res = await loadGlbAndAnalyze(file);
-      console.debug("CAD LOAD RESULT", res);
-      return res;
-    } catch (e) {
-      const url = URL.createObjectURL(file);
-      const res = {
-        format: "glb",
-        volumeCm3: null,
-        areaApproxCm2: null,
-        thicknessAvgMm: null,
-        bbox: { x: 0, y: 0, z: 0 },
-        viewerUrl: url,
-      } as any;
-      console.debug("CAD LOAD RESULT (fallback glb)", res);
-      return res;
-    }
+      geometry.computeBoundingBox();
+      const bounds = geometry.boundingBox!.getSize(new Vector3());
+      return {
+        format, volumeCm3: computeMeshVolume(geometry),
+        areaApproxCm2: bounds.x * bounds.y / 100, thicknessAvgMm: null,
+        bbox: { x: bounds.x, y: bounds.y, z: bounds.z },
+        viewerUrl: await exportGeometryToGlbUrl(geometry),
+      };
+    } finally { geometry.dispose(); }
   }
 
   // Per STEP/IGES/OBJ proviamo a usare un loader dedicato che sfrutti

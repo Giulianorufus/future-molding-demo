@@ -75,6 +75,7 @@ describe('calculateParameters basic scenarios', () => {
         screwDiameter: 22,
         projAreaCm2: 7.04,
         volumeCm3: 4.326812032516769,
+        mold: { cavityCount: 4, cavityCountConfirmed: true, feedSystem: 'cold', runnerVolumeCm3: 2, runnerProjectedAreaCm2: 1 },
       });
       expect(out.shotVolumeCm3).toBe(19.307248);
       expect(out.vpSwitchVolumeCm3).toBeGreaterThan(2);
@@ -85,6 +86,7 @@ describe('calculateParameters basic scenarios', () => {
       const wizardOutput = calculateWizard({
         volumeCm3: 4.326812032516769,
         projectedAreaCm2: 7.04,
+        mold: { cavityCount: 4, cavityCountConfirmed: true, feedSystem: 'cold', runnerVolumeCm3: 2, runnerProjectedAreaCm2: 1 },
         press: {
           id: 'arburg-370-u', tonnellaggio: 600 / 9.80665,
           screwDiameters: [22], screwDiameterMm: 22,
@@ -95,6 +97,7 @@ describe('calculateParameters basic scenarios', () => {
       expect(wizardOutput.shotVolumeCm3).toBe(19.307248);
       expect(wizardOutput.vpSwitchVolumeCm3).toBe(out.vpSwitchVolumeCm3);
       expect(wizardOutput.switchoverMs).toBeGreaterThan(0);
+      expect(wizardOutput.times.injectionMs).toBe(wizardOutput.switchoverMs);
     } finally {
       useDrawingStore.getState().reset();
     }
@@ -115,6 +118,7 @@ describe('calculateParameters basic scenarios', () => {
       const output = calculateWizard({
         volumeCm3: pieceVolume,
         projectedAreaCm2: 10,
+        mold: { cavityCount: 1, cavityCountConfirmed: true, feedSystem: 'cold', runnerVolumeCm3: runnerVolume },
         press: {
           id: 'arburg-50t',
           tonnellaggio: 500 / 9.80665,
@@ -173,4 +177,24 @@ describe('calculateParameters basic scenarios', () => {
       ]),
     });
   });
+  test('the complete mold is explicit and machine capacity does not clip required dose', () => {
+    const input = {
+      volumeCm3: 4, projectedAreaCm2: 7, material: {id: 'pp'},
+      press: { id: 'test', tonnellaggio: 35, screwDiameters: [20], screwDiameterMm: 20,
+        maxPressureBar: 2500, maxSpeedMmPerS: 0, maxInjectionFlowCm3s: 64, maxShotVolumeCm3: 12 },
+      mold: { cavityCount: 4, cavityCountConfirmed: true, feedSystem: 'cold' as const, runnerVolumeCm3: 1, runnerProjectedAreaCm2: 1 },
+    };
+    const first = calculateWizard(input);
+    try {
+      useDrawingStore.setState({ cavityCount: 8, feedSystem: 'hot', volumeCm3: 90 });
+      const second = calculateWizard(input);
+      const single = calculateWizard({ ...input, mold: { ...input.mold, cavityCount: 1, feedSystem: 'hot' } });
+      expect(second).toEqual(first);
+      expect(first.shotVolumeCm3).toBe(17);
+      expect(first.unified).toMatchObject({ warnings: expect.arrayContaining([expect.stringContaining('17 cm³ > capacità vite')]) });
+      expect(first.times.injectionMs).toBe(first.switchoverMs);
+      expect(first.times.injectionMs).toBeGreaterThan(single.times.injectionMs);
+    } finally { useDrawingStore.getState().reset() }
+  });
+
 });

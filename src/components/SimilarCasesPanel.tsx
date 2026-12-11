@@ -10,6 +10,7 @@ type Props = {
 };
 
 export default function SimilarCasesPanel({ snapshot, topK = 5 }: Props) {
+  const cases = useCaseStore((s) => s.cases);
   const findSimilar = useCaseStore((s) => s.findSimilar);
   const baselineCaseId = useParametriStore((s) => s.baselineCaseId);
   const applyBaselineFromCase = useParametriStore((s) => s.applyBaselineFromCase);
@@ -17,7 +18,7 @@ export default function SimilarCasesPanel({ snapshot, topK = 5 }: Props) {
   if (!snapshot) return null;
 
   const query = buildCaseQueryFromSnapshot(snapshot);
-  const results = findSimilar(query, topK);
+  const results = findSimilar(query, cases.length).filter(item => item.score > 0).slice(0, topK);
 
   if (!results || results.length === 0) return null;
 
@@ -32,6 +33,7 @@ export default function SimilarCasesPanel({ snapshot, topK = 5 }: Props) {
   return (
     <div data-testid="similar-cases-panel" className="mt-6 bg-white p-4 shadow rounded max-w-3xl">
       <h2 className="text-xl font-semibold mb-3">Casi simili</h2>
+      <p className="mb-2 text-sm">Confronto con la ricetta corrente. Scegliere un riferimento non cambia lo stampo, la pressa o il materiale della stampata.</p>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-gray-600">
@@ -45,7 +47,7 @@ export default function SimilarCasesPanel({ snapshot, topK = 5 }: Props) {
           {results.map((r) => {
             const parts = r.caseId.split(":");
             const label = parts.length >= 3 ? parts[2] : r.caseId.slice(0, 8);
-            const caseRecord = useCaseStore.getState().cases.find((c) => c.id === r.caseId) as any;
+            const caseRecord = cases.find((c) => c.id === r.caseId);
             return (
               <tr key={r.caseId} className="border-t">
                 <td className="py-2 font-mono">
@@ -71,7 +73,7 @@ export default function SimilarCasesPanel({ snapshot, topK = 5 }: Props) {
                     type="button"
                     className="ml-2 px-2 py-1 bg-blue-600 text-white rounded text-sm"
                   >
-                    Applica
+                    Usa come riferimento
                   </button>
                 </td>
               </tr>

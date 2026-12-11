@@ -30,11 +30,10 @@ export function buildCaseQueryFromSnapshot(snapshot: RecipeSnapshot): CaseQuery 
     pickNumber(snapshot.output, ["screwDiameter_mm"]);
 
   // Best-effort: se in futuro mettiamo geometryHash/area/shot in snapshot.output li prenderà.
-  const geometryHash = pickString(snapshot.output, ["geometryHash", "cadHash", "geometry_hash"]);
-  const projectedArea_cm2 = pickNumber(snapshot.output, ["projectedArea_cm2", "projectedAreaCm2"]);
+  const geometryHash = pickString(snapshot.input?.cad, ["geometryHash"]) ?? pickString(snapshot.output, ["geometryHash", "cadHash", "geometry_hash"]);
+  const projectedArea_cm2 = pickNumber(snapshot.input?.cad, ["projectedAreaCm2"]) ?? pickNumber(snapshot.output, ["projectedArea_cm2", "projectedAreaCm2"]);
   const shotVolume_cm3 = pickNumber(snapshot.output, ["shotVolume_cm3", "shotVolumeCm3", "shot_cm3"]);
 
-  // recipeFingerprint: se non c";
   const recipeFingerprint = pickString(snapshot.meta as any, ["recipeFingerprint", "fingerprint", "hash"]);
 
   return {

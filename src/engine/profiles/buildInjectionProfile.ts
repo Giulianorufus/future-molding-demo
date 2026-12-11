@@ -53,10 +53,11 @@ export function buildInjectionProfile(input: ProfileBuildInput): {
       : null;
   const switchPoint = geometry ? computeVpSwitch(geometry, sw) : null;
 
+  const stageEnd = (idx: number) => idx === plan.length - 1 ? sw : Math.min(plan[idx].endVolPct, sw);
   const injectionProfile: InjectionStep[] = plan.map((p, idx) => {
     const raw = target * p.mult;
     const v = round1(clamp(raw, 0, maxV));
-    const partEndPercent = Math.min(p.endVolPct, sw);
+    const partEndPercent = stageEnd(idx);
     const shotEndPercent = geometry && switchPoint
       ? computeVpSwitch(geometry, partEndPercent)?.shotPercent
       : null;
@@ -73,7 +74,7 @@ export function buildInjectionProfile(input: ProfileBuildInput): {
   let timeAvailable = switchPoint !== null;
   if (geometry && switchPoint) {
     injectionProfile.forEach((stage, index) => {
-      const end = computeVpSwitch(geometry, Math.min(plan[index].endVolPct, sw));
+      const end = computeVpSwitch(geometry, stageEnd(index));
       if (!end || stage.speed_cm3_s <= 0) {
         timeAvailable = false;
         return;

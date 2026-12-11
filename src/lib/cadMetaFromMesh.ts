@@ -5,7 +5,7 @@ export function buildCadAnalysisMetaFromMesh({ positions, indices, bbox_mm }: { 
   const pos = Array.isArray(positions) ? positions : Array.from(positions)
   const surface_mm2 = computeSurfaceArea_mm2(pos, indices)
   const vol_mm3 = computeSignedVolume_mm3(pos, indices)
-  const projectedTriRes = require('./projectedAreaFromMesh').projectedAreaFromMesh(pos, indices, 'z')
+  const projectedTriRes = projectedAreaFromMesh(pos, indices, 'z')
   const projectedTri_mm2 = Math.round((projectedTriRes.projectedArea_cm2 * 100) * 100) / 100 // cm2->mm2
   const projectedHull_mm2 = computeProjectedHullArea_mm2(pos, 'z')
   const hullDiameter = computeHullDiameter_mm(pos, 'z')

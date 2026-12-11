@@ -10,7 +10,7 @@ describe('parametriStore applyBaselineFromCase', () => {
     ;(useMaterialStore as any).setState({ selectedMaterialId: null })
   })
 
-  test('applies baseline case ids and updates press/material selection', () => {
+  test('records a comparison without changing press or material', () => {
     const fakeCase: any = {
       id: 'case-123',
       materialId: 'MAT-1',
@@ -26,8 +26,8 @@ describe('parametriStore applyBaselineFromCase', () => {
 
     const p = usePressStore.getState()
     const m = useMaterialStore.getState()
-    expect(p.selectedPressId).toBe('PRESS-1')
-    expect(m.selectedMaterialId).toBe('MAT-1')
+    expect(p.selectedPressId).toBeNull()
+    expect(m.selectedMaterialId).toBeNull()
     // baselineProfiles not set for this case
     const s2: any = useParametriStore.getState()
     expect(s2.baselineProfiles).toBeUndefined()

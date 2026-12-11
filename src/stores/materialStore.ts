@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { materialCatalog } from '@/data/materialCatalog'
 
 export type MaterialSpec = {
   id: string
@@ -17,7 +18,7 @@ export type MaterialState = {
 
 export const useMaterialStore = create<MaterialState>((set) => ({
   selectedMaterialId: null,
-  catalog: {},
+  catalog: Object.fromEntries(materialCatalog.map(material => [material.id, material])),
   setCatalog(catalog) {
     set({ catalog })
   },
