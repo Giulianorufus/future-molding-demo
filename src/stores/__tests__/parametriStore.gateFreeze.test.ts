@@ -1,41 +1,35 @@
-import { useParametriStore } from '../../stores/parametriStore'
+import { useParametriStore } from '../parametriStore'
+import { buildRecipeSnapshot } from '../../engine/recipeExport/buildRecipeSnapshot'
+import { readRecipeProcessValues } from '../../engine/recipeProcessValues'
+import type { CalculationResult } from '../../core/calcEngine'
 
-describe('parametriStore gate-freeze apply/revert', () => {
-  beforeEach(() => {
-    // reset store
-    ;(useParametriStore as any).setState({ result: null, lastCalcResult: null, gateFreezeApplied: false, gateFreezeAppliedAtISO: null, gateFreezePreviousHold_s: null })
-  })
+const recommend = { recommended_hold_s: 2.1, confidence: 0.9, points: 20 };
+const result = { unified: { packPressione: 120, packTempo: 1.5 } } as CalculationResult;
 
-  test('applies when confidence high and reverts', () => {
-    const fakeResult: any = { some: 'value' }
-    ;(useParametriStore as any).setState({ result: fakeResult, lastCalcResult: fakeResult })
+beforeEach(() => useParametriStore.getState().reset());
 
-    const rec = { recommended_hold_s: 2.1, confidence: 0.9, points: 20 }
-    const applied = (useParametriStore as any).getState().applyGateFreezeIfEligible(rec)
-    expect(applied).toBe(true)
-    const st: any = (useParametriStore as any).getState()
-    expect(st.gateFreezeApplied).toBe(true)
-    expect(st.result).toBeDefined()
-    expect(st.result.packingProfile).toBeDefined()
-    const total = st.result.packingProfile.steps.reduce((a: number, b: any) => a + (Number(b.time_s) || 0), 0)
-    // approximately equal to recommended 2.1
-    expect(Math.abs(total - 2.1)).toBeLessThan(0.2)
+function select(result: CalculationResult, policy = recommend) {
+  const snapshot = buildRecipeSnapshot({ output: result, recipeFingerprint: 'current' });
+  useParametriStore.setState({ result, recipeSnapshot: snapshot, gateFreezeRecommendation: { gateFreeze: policy } });
+}
 
-    const reverted = (useParametriStore as any).getState().revertGateFreeze()
-    expect(reverted).toBe(true)
-    const st2: any = (useParametriStore as any).getState()
-    expect(st2.gateFreezeApplied).toBe(false)
-  })
-
-  test('does not apply when confidence low', () => {
-    const fakeResult: any = { some: 'value' }
-    ;(useParametriStore as any).setState({ result: fakeResult, lastCalcResult: fakeResult })
-
-    const rec = { recommended_hold_s: 2.1, confidence: 0.5, points: 20 }
-    const applied = (useParametriStore as any).getState().applyGateFreezeIfEligible(rec)
-    expect(applied).toBe(false)
-    const st: any = (useParametriStore as any).getState()
-    expect(st.gateFreezeApplied).toBeFalsy()
-    expect(st.result?.packingProfile).toBeUndefined()
-  })
-})
+test('updates only confirmed holding time, and reverts the recipe with it', () => {
+  select(result);
+  expect(readRecipeProcessValues(useParametriStore.getState().result!).holdingTimeSec).toBe(1.5);
+  expect(useParametriStore.getState().applyGateFreezeIfEligible(recommend)).toBe(true);
+  const state = useParametriStore.getState();
+  expect(readRecipeProcessValues(state.result!)).toMatchObject({ holdingPressureBar: 120, holdingTimeSec: 2.1 });
+  expect(state.recipeSnapshot?.output).toBe(state.result);
+  expect(state.revertGateFreeze()).toBe(true);
+  expect(useParametriStore.getState().result).toBe(result);
+  expect(useParametriStore.getState().recipeSnapshot?.output).toBe(result);
+});
+test('refuses another recipe, weak evidence and missing holding values', () => {
+  select(result);
+  expect(useParametriStore.getState().applyGateFreezeIfEligible({ ...recommend })).toBe(false);
+  const weak = { ...recommend, confidence: 0.5 };
+  select(result, weak);
+  expect(useParametriStore.getState().applyGateFreezeIfEligible(weak)).toBe(false);
+  select({ unified: {} } as CalculationResult);
+  expect(useParametriStore.getState().applyGateFreezeIfEligible(recommend)).toBe(false);
+});

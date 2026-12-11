@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { pool } from "../db";
+import { getPool } from "../db";
 import { hashPassword, verifyPassword, generateToken } from "../auth";
 
 const router = Router();
@@ -8,7 +8,7 @@ const router = Router();
 const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(["operator", "admin"]).default("operator"),
+  role: z.literal("operator").default("operator"),
 });
 
 const loginSchema = z.object({
@@ -18,17 +18,20 @@ const loginSchema = z.object({
 
 // POST /api/user/register
 router.post("/register", async (req, res) => {
+  if (process.env.ALLOW_OPERATOR_REGISTRATION !== "1") {
+    return res.status(403).json({ error: "Registrazione non disponibile." });
+  }
   try {
     const { email, password, role } = registerSchema.parse(req.body);
 
-    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+    const existing = await getPool().query("SELECT id FROM users WHERE email = $1", [email]);
     if (existing.rowCount > 0) {
       return res.status(409).json({ error: "User already exists" });
     }
 
     const password_hash = await hashPassword(password);
 
-    const result = await pool.query(
+    const result = await getPool().query(
       `INSERT INTO users (email, password_hash, role)
        VALUES ($1,$2,$3)
        RETURNING id, email, role, created_at`,
@@ -50,7 +53,7 @@ router.post("/login", async (req, res) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
 
-    const result = await pool.query(
+    const result = await getPool().query(
       "SELECT id, email, password_hash, role FROM users WHERE email = $1",
       [email]
     );

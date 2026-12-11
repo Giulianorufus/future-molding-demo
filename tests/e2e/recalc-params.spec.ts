@@ -7,7 +7,7 @@ test('selezione pressa/materiale/vite → calcolo parametri', async ({ page }) =
   await page.goto('/#/wizard')
   await exposeStores(page)
 
-  await injectStores(page, { pressId: 'arburg-370-u', materialId: 'PP-HOMO' })
+  await injectStores(page, { pressId: 'arburg-370-u', materialId: 'pp' })
 
   // Wait for parametriStore.result to be available (or timeout)
   await waitForParametriResult(page, 15000)

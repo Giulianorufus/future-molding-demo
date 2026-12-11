@@ -6,7 +6,7 @@ test('upload → analisi CAD → viewer visibile (via store injection)', async (
   await serveFixture(page, 'tests/fixtures/Frutto (1).glb')
   await page.goto('/#/wizard')
   await exposeStores(page)
-  await injectStores(page, { drawing: { glbUrl: '/__playwright_fixture__', viewerUrl: '/__playwright_fixture__', previewUrl: '/__playwright_fixture__', volumeCm3: 12 }, pressId: 'arburg-370-u', materialId: 'PP-HOMO' })
+  await injectStores(page, { drawing: { glbUrl: '/__playwright_fixture__', viewerUrl: '/__playwright_fixture__', previewUrl: '/__playwright_fixture__', volumeCm3: 12 }, pressId: 'arburg-370-u', materialId: 'pp' })
 
   // Viewer canvas is on the Difetti page
   await page.goto('/#/difetti')

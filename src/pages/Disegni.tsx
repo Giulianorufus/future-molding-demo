@@ -1,201 +1,54 @@
-import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-
-// ⚠️ Se il path è diverso nel tuo progetto, cambia SOLO questa riga:
-import { useDrawingLibraryStore } from "../stores/useDrawingLibraryStore";
-
-// Canonico
-import { useDrawingStore } from "../stores/drawingStore";
-
-type AnyDrawing = Record<string, any>;
-
-function pushToDrawingStore(d: AnyDrawing | null | undefined) {
-  if (!d) return;
-
-  const ds: any = useDrawingStore.getState?.() ?? null;
-  if (!ds) return;
-
-  const viewerUrl = d.viewerUrl ?? d.glbUrl ?? d.modelUrl ?? null;
-  const previewUrl = d.previewUrl ?? null;
-  const glbUrl = d.glbUrl ?? null;
-
-  const volumeCm3 =
-    typeof d.volumeCm3 === "number"
-      ? d.volumeCm3
-      : typeof d.volume === "number"
-      ? d.volume
-      : null;
-
-  const areaCm2 =
-    typeof d.areaCm2 === "number"
-      ? d.areaCm2
-      : typeof d.area === "number"
-      ? d.area
-      : null;
-
-  const boundingBox = d.boundingBox ?? d.bbox ?? null;
-
-  if (typeof ds.setResult === "function") {
-    ds.setResult({
-      ...d,
-      viewerUrl,
-      glbUrl,
-      previewUrl,
-      volumeCm3,
-      areaCm2,
-      boundingBox,
-    });
-  } else {
-    if (typeof ds.setViewerUrl === "function") ds.setViewerUrl(viewerUrl);
-    if (typeof ds.setGlbUrl === "function") ds.setGlbUrl(glbUrl);
-    if (typeof ds.setModelUrl === "function") ds.setModelUrl(viewerUrl);
-    if (typeof ds.setPreviewUrl === "function") ds.setPreviewUrl(previewUrl);
-    if (typeof ds.setVolumeCm3 === "function" && typeof volumeCm3 === "number") ds.setVolumeCm3(volumeCm3);
-    if (typeof ds.setAreaCm2 === "function" && typeof areaCm2 === "number") ds.setAreaCm2(areaCm2);
-    if (typeof ds.setBoundingBox === "function" && boundingBox) ds.setBoundingBox(boundingBox);
-  }
-}
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CAD_ACCEPT, useDrawingUpload } from '@/hooks/useDrawingUpload'
+import { loadDrawings } from '@/services/storage'
+import { useDrawingStore } from '@/stores/drawingStore'
+import { openSavedStampata } from '@/stores/stampataStore'
+import type { SavedStampata } from '@/services/stampataArchive'
+import SavedStampate from '@/components/SavedStampate'
 
 export default function DisegniPage() {
-  const nav = useNavigate();
-
-  const drawings = useDrawingLibraryStore((s: any) => s.items ?? s.drawings ?? []);
-  const selectedId = useDrawingLibraryStore((s: any) => s.selectedId ?? s.currentId ?? s.activeId ?? null);
-
-  const selectDrawing =
-    useDrawingLibraryStore((s: any) => s.selectDrawing ?? s.setSelectedId ?? s.setCurrentId ?? s.setActiveId) as
-      | ((id: string) => void)
-      | undefined;
-
-  const removeDrawing =
-    useDrawingLibraryStore((s: any) => s.removeDrawing ?? s.deleteDrawing ?? s.remove) as
-      | ((id: string) => void)
-      | undefined;
-
-  const addFromFile =
-    useDrawingLibraryStore((s: any) => s.addFromFile ?? s.importFile ?? s.addFile) as
-      | ((file: File) => Promise<any> | any)
-      | undefined;
-
-  const canUpload = typeof addFromFile === "function";
-
-  const list: AnyDrawing[] = useMemo(() => (Array.isArray(drawings) ? drawings : []), [drawings]);
-
-  const onSelect = (d: AnyDrawing) => {
-    const id = String(d.id ?? d.key ?? d.name ?? "");
-    if (id && typeof selectDrawing === "function") selectDrawing(id);
-    pushToDrawingStore(d);
-  };
-
-  const onOpenWizard = () => {
-    nav("/wizard");
-  };
-
-  const onUpload = async (file: File) => {
-    if (!canUpload || !addFromFile) return;
-
-    const res = await addFromFile(file);
-    if (res && typeof res === "object") {
-      onSelect(res);
-    } else {
-      const last = list[list.length - 1];
-      if (last) onSelect(last);
-    }
-  };
-
-  return (
-    <main className="p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Disegni</h1>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="fm-action"
-            onClick={onOpenWizard}
-          >
-            Apri Wizard
-          </button>
-
-          <label className="fm-action cursor-pointer focus-within:ring-2 focus-within:ring-blue-600">
-            <input
-              data-testid="drawings-upload"
-              type="file"
-              className="hidden"
-              disabled={!canUpload}
-              accept=".stp,.step,.iges,.igs,.stl,.glb,.gltf"
-              onChange={(e) => {
-                const f = e.currentTarget.files?.[0];
-                if (f) void onUpload(f);
-                e.currentTarget.value = "";
-              }}
-            />
-            Carica file
-          </label>
-        </div>
-      </div>
-
-      {!canUpload && (
-        <div className="mt-3 text-sm text-gray-600">
-          Caricamento da questa pagina non disponibile (manca azione store). Usa “Apri Wizard”.
-        </div>
-      )}
-
-      <section className="mt-6">
-        <div className="text-sm text-gray-600 mb-2">Libreria</div>
-
-        <div data-testid="drawings-list" className="grid gap-2">
-          {list.length === 0 ? (
-            <div className="fm-card p-3 text-sm text-gray-600">
-              Nessun disegno salvato. Carica un file (o apri il Wizard) per iniziare.
-            </div>
-          ) : (
-            list.map((d) => {
-              const id = String(d.id ?? d.key ?? d.name ?? "");
-              const name = String(d.name ?? d.fileName ?? d.title ?? id);
-              const isSelected = selectedId != null && String(selectedId) === id;
-
-              return (
-                <div
-                  key={id || name}
-                  data-testid={`drawing-item-${id}`}
-                  className={`p-3 rounded border flex items-center justify-between gap-3 ${
-                    isSelected ? "border-yellow-400 bg-yellow-50" : "border-gray-200"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium truncate">{name}</div>
-                    <div className="text-xs text-gray-600">
-                      {d.materialId ? `Materiale: ${d.materialId}` : ""}
-                      {typeof d.volumeCm3 === "number" ? ` • Volume: ${d.volumeCm3} cm³` : ""}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      className="px-3 py-2 rounded bg-blue-700 text-white"
-                      onClick={() => onSelect(d)}
-                    >
-                      Seleziona
-                    </button>
-
-                    {typeof removeDrawing === "function" && id ? (
-                      <button
-                        type="button"
-                        className="px-3 py-2 rounded border border-gray-300"
-                        onClick={() => removeDrawing(id)}
-                      >
-                        Rimuovi
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </section>
-    </main>
-  );
+  const nav = useNavigate()
+  const [drawings, setDrawings] = useState(loadDrawings)
+  const { handleUpload, openDrawing, isUploading } = useDrawingUpload()
+  const [opening, setOpening] = useState(false)
+  const [openError, setOpenError] = useState('')
+  async function reopen(entry: SavedStampata) {
+    setOpenError('')
+    setOpening(true)
+    try {
+      if (await openSavedStampata(entry)) nav('/parametri')
+    } catch (reason) {
+      setOpenError(reason instanceof Error ? reason.message : 'Impossibile aprire la stampata.')
+    } finally { setOpening(false) }
+  }
+  const active = useDrawingStore(s => s.activeDrawingId)
+  return <section className="space-y-4 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-semibold">Disegni</h1>
+      <button type="button" className="fm-action" onClick={() => nav('/wizard')}>Apri Wizard</button>
+    </div>
+    <SavedStampate onOpen={reopen} busy={opening || isUploading} />
+    {opening && <p role="status">Verifica del disegno salvato…</p>}
+    {openError && <p role="alert" className="text-red-700">{openError}</p>}
+    <h2 className="text-xl font-semibold">File CAD</h2>
+    <label className="block text-sm font-medium">
+      Carica file CAD
+      <input type="file" data-testid="drawings-upload" accept={CAD_ACCEPT} disabled={opening || isUploading} className="mt-2 block"
+        onChange={async event => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (!file) return
+          if (await handleUpload(file)) { setDrawings(loadDrawings()); nav('/wizard') }
+        }} />
+    </label>
+    <div data-testid="drawings-list" className="grid gap-2">
+      {drawings.length === 0 && <p>Nessun disegno salvato in questo browser.</p>}
+      {drawings.map(d => <div key={d.id} data-testid={`drawing-item-${d.id}`} className="fm-card flex flex-wrap items-center justify-between gap-2 p-3">
+        <span className="break-all">{d.name}{active === d.id ? ' · in uso' : ''}</span>
+        <button type="button" className="fm-action" disabled={opening || isUploading}
+          onClick={async () => { if (await openDrawing(d.id, d.name)) nav('/wizard') }}>Apri come nuova stampata</button>
+      </div>)}
+    </div>
+  </section>
 }

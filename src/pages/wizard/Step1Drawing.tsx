@@ -1,6 +1,6 @@
 import React from 'react'
 import { useDrawingStore } from '@/stores/drawingStore'
-import { useDrawingUpload } from '@/hooks/useDrawingUpload'
+import { CAD_ACCEPT, useDrawingUpload } from '@/hooks/useDrawingUpload'
 import ThreeViewer from '@/components/ThreeViewer'
 
 export default function Step1Drawing({ onNext }: { onNext?: () => void }) {
@@ -14,15 +14,15 @@ export default function Step1Drawing({ onNext }: { onNext?: () => void }) {
   const conversionMessage = useDrawingStore((s) => s.conversionMessage)
   const isLoading = useDrawingStore((s) => s.isLoading)
 
-  const canNext = typeof volumeCm3 === 'number' && volumeCm3 > 0
+  const canNext = !isUploading && conversionStatus !== 'error' && conversionStatus !== 'converting' && typeof volumeCm3 === 'number' && volumeCm3 > 0
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <label className="block text-blue-800 font-semibold mb-2">Carica file STEP/GLB</label>
+        <label className="block text-blue-800 font-semibold mb-2">Carica disegno STEP, IGES, GLB o STL</label>
         <input
           type="file"
-          accept=".step,.stp,.glb,.gltf,.stl"
+          accept={CAD_ACCEPT}
           onChange={async (e) => {
             const f = e.target.files?.[0]
             if (!f) return
@@ -30,6 +30,7 @@ export default function Step1Drawing({ onNext }: { onNext?: () => void }) {
           }}
           className=""
           disabled={isUploading}
+          aria-label="Carica disegno CAD"
         />
       </div>
 
@@ -39,7 +40,7 @@ export default function Step1Drawing({ onNext }: { onNext?: () => void }) {
           <div className="text-lg">{volumeCm3 ?? '--'}</div>
         </div>
         <div>
-          <div className="text-sm text-blue-800 font-medium">Superficie proiettata (cm²)</div>
+          <div className="text-sm text-blue-800 font-medium">Area proiettata stimata (cm²)</div>
           <div className="text-lg">{surfaceCm2 ?? '--'}</div>
         </div>
         <div className="col-span-2">
@@ -63,6 +64,7 @@ export default function Step1Drawing({ onNext }: { onNext?: () => void }) {
         )}
       </div>
 
+      {volumeCm3 && <p className="text-sm text-slate-600">L’area è una stima del rettangolo d’ingombro XY, non la sagoma nell’asse di apertura dello stampo.</p>}
       <div className="flex justify-end">
         <button
           className={`px-4 py-2 rounded text-white ${canNext ? 'bg-blue-600' : 'bg-yellow-400 text-black'}`}

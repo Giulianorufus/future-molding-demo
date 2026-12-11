@@ -2,6 +2,11 @@ import { create } from 'zustand'
 import type { InjectionGate } from '@/types/injectionGate'
 
 export type DrawingState = {
+  sourceFileName: string | null
+  activeDrawingId?: string | null
+  stampataId?: string | null
+  geometryHash?: string | null
+  areaBasis?: 'bounding-box' | 'unavailable'
   glbUrl: string | null
   viewerUrl: string | null
   volumeCm3: number | null
@@ -41,7 +46,23 @@ export type DrawingState = {
   reset: () => void
 }
 
+export function getRecipeDrawingKey(drawing: DrawingState): string {
+  return JSON.stringify([
+    drawing.viewerUrl, drawing.conversionId, drawing.sourceFileName, drawing.volumeCm3, drawing.surfaceCm2,
+    drawing.cavityCount, drawing.cavityCountConfirmed, drawing.feedSystem,
+    drawing.runnerVolumeCm3, drawing.runnerProjectedAreaCm2,
+    drawing.boundingBox, drawing.moldFootprintXmm, drawing.moldFootprintYmm, drawing.moldHeightMm, drawing.requiredOpeningMm,
+    drawing.geometryHash, drawing.areaBasis,
+  ])
+}
+
 export const useDrawingStore = create<DrawingState>((set) => ({
+  sourceFileName: null,
+  activeDrawingId: null,
+  stampataId: null,
+  mesh: null,
+  geometryHash: null,
+  areaBasis: undefined,
   glbUrl: null,
   viewerUrl: null,
   volumeCm3: null,
@@ -145,6 +166,12 @@ export const useDrawingStore = create<DrawingState>((set) => ({
   setViewerUrl: (url: string | null) => set((s) => ({ ...s, viewerUrl: url })),
   reset() {
     set({
+      sourceFileName: null,
+      activeDrawingId: null,
+      stampataId: null,
+      mesh: null,
+      geometryHash: null,
+      areaBasis: undefined,
       glbUrl: null,
       viewerUrl: null,
       volumeCm3: null,

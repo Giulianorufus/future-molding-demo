@@ -1,19 +1,13 @@
 import { Pool } from "pg";
-import dotenv from "dotenv";
-dotenv.config();
 
-if (!process.env.DB_USER) throw new Error("Missing DB_USER");
-if (!process.env.DB_PASSWORD) throw new Error("Missing DB_PASSWORD");
-if (!process.env.DB_HOST) throw new Error("Missing DB_HOST");
-if (!process.env.DB_NAME) throw new Error("Missing DB_NAME");
-if (!process.env.DB_PORT) throw new Error("Missing DB_PORT");
-
-export const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: Number(process.env.DB_PORT),
-});
-
-export default pool;
+let pool: Pool | undefined;
+export function getPool(): Pool {
+  if (pool) return pool;
+  const { DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, DB_PORT } = process.env;
+  const port = Number(DB_PORT);
+  if (!DB_USER || !DB_PASSWORD || !DB_HOST || !DB_NAME || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PostgreSQL non configurato.");
+  }
+  pool = new Pool({ user: DB_USER, password: DB_PASSWORD, host: DB_HOST, database: DB_NAME, port });
+  return pool;
+}

@@ -8,7 +8,7 @@ test("Flusso completo: upload → wizard → parametri → difetti", async ({ pa
   await page.goto('/#/wizard')
   await expect(page.getByRole('heading', { name: 'Wizard Future Molding' })).toBeVisible()
   await exposeStores(page)
-  await injectStores(page, { pressId: 'arburg-370-u', materialId: 'PP-HOMO' })
+  await injectStores(page, { pressId: 'arburg-370-u', materialId: 'pp' })
 
   // Navigate to Difetti and assert it rendered
   await page.goto('/#/difetti')

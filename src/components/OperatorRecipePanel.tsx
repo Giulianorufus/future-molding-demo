@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import ExportRecipeButton from './ExportRecipeButton'
-import { useDrawingStore } from '../stores/drawingStore'
-import { useMaterialStore } from '../stores/materialStore'
-import { usePressStore } from '../stores/pressStore'
+import SaveStampata from './SaveStampata'
+import { useDrawingStore } from '@/stores/drawingStore'
+import { useParametriStore } from '../stores/parametriStore'
 import type { CalculationResult } from '../core/calcEngine'
 import { buildOperatorRecipeView } from './operatorRecipe/buildOperatorRecipeView'
 
@@ -31,11 +31,14 @@ function Metric({ label, value, source, highlight = false }: { label: string; va
 }
 
 export default function OperatorRecipePanel({ result, compatibility }: OperatorRecipePanelProps) {
-  const press = usePressStore((s) => s.selectedPressId ? s.catalog[s.selectedPressId]?.name : undefined)
-  const material = useMaterialStore((s) => s.selectedMaterialId ? s.catalog[s.selectedMaterialId]?.name : undefined)
-  const cavities = useDrawingStore((s) => s.cavityCount)
-  const confirmed = useDrawingStore((s) => s.cavityCountConfirmed)
-  const feed = useDrawingStore((s) => s.feedSystem)
+  const stampataId = useDrawingStore(s => s.stampataId)
+  const snapshot = useParametriStore(s => s.recipeSnapshot);
+  const press = snapshot?.press?.model;
+  const material = snapshot?.material?.name;
+  const mold = snapshot?.input?.mold;
+  const cavities = mold?.cavityCount;
+  const confirmed = mold?.cavityCountConfirmed;
+  const feed = mold?.feedSystem;
   const recipe = buildOperatorRecipeView(result)
   const dose = recipe.shotVolumeCm3 === null
     ? 'Dato non disponibile'
@@ -53,7 +56,10 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
             {[press, recipe.screwDiameterMm === null ? null : 'Vite Ø ' + show(recipe.screwDiameterMm, 'mm'), material].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <ExportRecipeButton />
+        <div className="flex flex-wrap items-start gap-2">
+          <ExportRecipeButton />
+          {stampataId && <SaveStampata key={stampataId} />}
+        </div>
       </div>
 
       {recipe.warnings.length > 0 && (
@@ -83,7 +89,7 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
             <h3 className="fm-panel-title">1. Iniezione</h3>
             <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Metric label="Portata suggerita" value={show(recipe.injectionFlowCm3s, 'cm³/s')} source="Stima del motore con i limiti pressa disponibili" />
-              <Metric label="Pressione teorica · da verificare" value={show(recipe.injectionPressureBar, 'bar')} source="Stima del motore da confrontare con la pressione misurata in pressa" highlight />
+              <Metric label="Pressione empirica · da verificare" value={show(recipe.injectionPressureBar, 'bar')} source="Stima empirica della ricetta. La verifica fisica del percorso è separata." highlight />
             </dl>
             <h4 className="mt-4 text-sm font-semibold">Fasi di riempimento</h4>
             {recipe.injectionPhases.length > 0 ? (
@@ -113,10 +119,10 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
           <div className="space-y-4">
             <section aria-label="Postpressione" className="fm-card pb-4 [&>dl]:mx-4 [&>p]:mx-4">
               <h3 className="fm-panel-title">2. Mantenimento</h3>
-              <p className="mt-1 text-xs text-blue-700">Stima complessiva; fasi non disponibili.</p>
+              <p className="mt-1 text-xs text-blue-700">Pressione e durata complessive.</p>
               <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Metric label="Pressione" value={show(recipe.holdingPressureBar, 'bar')} />
-                <Metric label="Tempo" value={show(recipe.holdingTimeSec, 's')} />
+                <Metric label="Pressione" value={recipe.holdingPressureBar === null ? 'Da determinare' : show(recipe.holdingPressureBar, 'bar')} />
+                <Metric label="Tempo" value={recipe.holdingTimeSec === null ? 'Da determinare' : show(recipe.holdingTimeSec, 's')} />
               </dl>
             </section>
             <section aria-label="Dosaggio e decompressione" className="fm-card pb-4 [&>dl]:mx-4 [&>p]:mx-4">
@@ -132,7 +138,8 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
           <section className="fm-card">
             <h3 className="fm-panel-title">4. Raffreddamento</h3>
             <dl className="p-3">
-              <Metric label="Raffreddamento indicativo" value={show(recipe.coolingTimeMs, 'ms')} source="Stima del motore da verificare sul ciclo reale" />
+              <Metric label="Raffreddamento indicativo" value={recipe.coolingTimeSec === null ? 'Da determinare' : show(recipe.coolingTimeSec, 's')}
+                source={recipe.coolingTimeSec === null ? 'Serve lo spessore utile o una misura sul ciclo' : 'Stima del motore da verificare sul ciclo reale'} />
             </dl>
           </section>
         </div>
@@ -140,7 +147,7 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
           <h3 className="fm-panel-title">Configurazione stampo</h3>
           <div className="space-y-3 p-4 text-sm">
             <dl className="space-y-2">
-              <div><dt className="font-semibold">Numero cavità · configurazione stampo</dt><dd>{cavities}{confirmed ? '' : ' · da confermare'}</dd></div>
+              <div><dt className="font-semibold">Numero cavità · configurazione stampo</dt><dd>{cavities ?? '—'}{confirmed ? '' : ' · da confermare'}</dd></div>
               <div><dt className="font-semibold">Alimentazione</dt><dd>{feed === 'cold' ? 'Canale freddo' : feed === 'hot' ? 'Canale caldo' : 'Da confermare'}</dd></div>
             </dl>
             {compatibility}

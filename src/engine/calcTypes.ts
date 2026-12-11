@@ -69,8 +69,17 @@ export interface MaterialInput {
   viscosityFactor: number;
 }
 
+export interface MoldInput {
+  cavityCount?: number;
+  cavityCountConfirmed?: boolean;
+  feedSystem?: 'unknown' | 'hot' | 'cold';
+  runnerVolumeCm3?: number | null;
+  runnerProjectedAreaCm2?: number | null;
+}
+
 export interface CalcInput {
   geometry: GeometryInput;
+  mold?: MoldInput;
   machine: MachineInput;
   material: MaterialInput;
 }
@@ -107,11 +116,11 @@ export interface CalcOutput {
   switchover_volumePercent?: number | null;
 
   // Pack
-  packPressione: number;
-  packTempo: number;
+  packPressione: number | null;
+  packTempo: number | null;
 
   // Raffreddamento
-  coolingTime: number;
+  coolingTime: number | null;
 
   // Plastificazione (per ora placeholder, da affinare con dati macchina)
   velocitaVite?: number;

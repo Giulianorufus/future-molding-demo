@@ -11,8 +11,8 @@ import { resolveMaterialOrFallback } from "../data/materialLibrary";
 import { applyPressLimits } from "../lib/pressLimits";
 import { parseOverride } from "../utils/overrides";
 import { enforceSafety } from "./safetyChecks";
-import { useDrawingStore } from "../stores/drawingStore";
-import type { GeometrySummary, PackResult, TonnageResult, TemperatureSuggestion, CalcSuggestions } from "./calcTypes";
+import { positiveProcessValue } from "./recipeProcessValues";
+import type { GeometrySummary, PackResult, TonnageResult, TemperatureSuggestion, CalcSuggestions, MoldInput } from "./calcTypes";
 import { buildInjectionProfile as buildVolumeInjectionProfile } from "./profiles/buildInjectionProfile";
 import type { CalcInput as UserCalcInput, CalcOutput as UserCalcOutput, TemperatureOutput as UserTemperatureOutput } from "./calcTypes";
 import {
@@ -21,7 +21,6 @@ import {
   calcFillTime as hCalcFillTime,
   calcPack as hCalcPack,
   calcCoolingTime as hCalcCoolingTime,
-  calcTonnellaggio as hCalcTonnellaggio,
   calcTemperatures as hCalcTemperatures,
 } from "./calcHelpers";
 
@@ -31,6 +30,8 @@ export interface CalcInput {
   screwDiameter: number; // mm
   projAreaCm2?: number; // cm²
   volumeCm3?: number; // cm³
+  thicknessMm?: number;
+  mold?: MoldInput;
   moldTemp?: number | string;
   injectionSpeedOverride?: string | number;
   meltTempOverride?: string | number;
@@ -124,16 +125,11 @@ export type CalculationResultWithProfiles = CalcResult & Partial<{
 
 export function calculateParameters(input: CalcInput): CalcResult {
   const { material, press, screwDiameter } = input;
-  // Recupero geometria dalla fonte corretta: drawingStore
-  const ds = useDrawingStore.getState();
-
   const geometry: GeometrySummary = {
-    volumeCm3: (ds as any).volumeCm3 ?? null,
-    areaCm2: (ds as any).areaCm2 ?? null,
-    spessoreMedio: (ds as any).spessoreMedio ?? null,
-    boundingBox: (ds as any).boundingBox ?? null,
-  } as any;
-
+    volumePezzo_cm3: input.volumeCm3,
+    areaProiettata_cm2: input.projAreaCm2,
+    spessoreMedio_mm: input.thicknessMm,
+  };
   const meltMid = (material.meltMin + material.meltMax) / 2;
   const delta = 8;
   const meltTempZones = [meltMid - 2 * delta, meltMid - delta, meltMid, meltMid + delta].map(t => Math.round(t));
@@ -196,17 +192,15 @@ export function calculateParameters(input: CalcInput): CalcResult {
 
   // Mold configuration is intentionally separate from single-part CAD geometry.
   // Use totals only for machine sizing / shot / clamp calculations.
-  const cavityCount = Math.max(1, Math.floor(Number((ds as any).cavityCount) || 1));
-  const cavityCountConfirmed = Boolean((ds as any).cavityCountConfirmed);
-  const feedSystem = ((ds as any).feedSystem ?? 'unknown') as 'unknown' | 'hot' | 'cold';
-  const configuredRunnerVol = typeof (ds as any).runnerVolumeCm3 === 'number' ? Math.max(0, (ds as any).runnerVolumeCm3) : null;
-  const runnerArea = ds.runnerProjectedAreaCm2;
-  const configuredRunnerArea = typeof runnerArea === 'number' && Number.isFinite(runnerArea) && runnerArea >= 0
-    ? runnerArea
-    : null;
-  const singlePartArea = typeof input.projAreaCm2 === 'number' && input.projAreaCm2 > 0
-    ? input.projAreaCm2
-    : (typeof (ds as any).surfaceCm2 === 'number' ? (ds as any).surfaceCm2 : undefined);
+  const mold = input.mold;
+  const cavityCount = Math.max(1, Math.floor(Number(mold?.cavityCount) || 1));
+  const cavityCountConfirmed = mold?.cavityCountConfirmed === true;
+  const feedSystem = mold?.feedSystem ?? 'unknown';
+  const runnerInput = mold?.runnerVolumeCm3;
+  const configuredRunnerVol = typeof runnerInput === 'number' && Number.isFinite(runnerInput) && runnerInput >= 0 ? runnerInput : null;
+  const runnerArea = mold?.runnerProjectedAreaCm2;
+  const configuredRunnerArea = typeof runnerArea === 'number' && Number.isFinite(runnerArea) && runnerArea >= 0 ? runnerArea : null;
+  const singlePartArea = input.projAreaCm2;
   const projArea = typeof singlePartArea === 'number'
     ? singlePartArea * cavityCount + (feedSystem === 'cold' ? (configuredRunnerArea ?? 0) : 0)
     : undefined;
@@ -295,9 +289,7 @@ export function calculateParameters(input: CalcInput): CalcResult {
 
   const pieceVol = typeof input.volumeCm3 === 'number' && input.volumeCm3 > 0
     ? input.volumeCm3
-    : (typeof (ds as any).volumeCm3 === 'number' && (ds as any).volumeCm3 > 0
-      ? (ds as any).volumeCm3
-      : (typeof singlePartArea === 'number' && singlePartArea > 0 ? Math.round(singlePartArea * 0.2) : 10));
+    : (typeof singlePartArea === 'number' && singlePartArea > 0 ? Math.round(singlePartArea * 0.2) : 10);
   const totalPartsVol = pieceVol * cavityCount;
   // No invented 5% runner. Hot runner contributes no cold-runner waste here;
   // cold runner uses only the operator-provided value; unknown stays provisional.
@@ -311,11 +303,10 @@ export function calculateParameters(input: CalcInput): CalcResult {
   if (feedSystem === 'unknown') warnings.push('Sistema di alimentazione non noto: dose e forza di chiusura sono provvisorie');
   if (feedSystem === 'cold' && configuredRunnerVol === null) warnings.push('Volume materozza/canali non inserito: dose calcolata sui soli pezzi');
   if (feedSystem === 'cold' && configuredRunnerArea === null) warnings.push('Area proiettata dei canali freddi non disponibile: forza di chiusura provvisoria');
-  const vpGeometryConfirmed = cavityCountConfirmed && Number.isInteger(ds.cavityCount) && ds.cavityCount > 0 &&
+  const vpGeometryConfirmed = cavityCountConfirmed && Number.isInteger(mold?.cavityCount) && cavityCount > 0 &&
     feedSystem !== 'unknown' &&
     (feedSystem !== 'cold' || (configuredRunnerVol !== null && Number.isFinite(configuredRunnerVol))) &&
-    ((typeof input.volumeCm3 === 'number' && Number.isFinite(input.volumeCm3) && input.volumeCm3 > 0) ||
-      (typeof ds.volumeCm3 === 'number' && Number.isFinite(ds.volumeCm3) && ds.volumeCm3 > 0));
+    (typeof input.volumeCm3 === 'number' && Number.isFinite(input.volumeCm3) && input.volumeCm3 > 0);
   if (!vpGeometryConfirmed) warnings.push('Commutazione V/P non disponibile: confermare volume pezzo, cavità e canali dello stampo');
     const ep: any = effectivePress as any;
     const maxSpeed = ep?.maxInjectionSpeed_cm3_s ?? ep?.maxInjectionSpeed_cm3s ?? ep?.maxSpeedCm3s ?? ep?.maxSpeed_cm3s ?? ep?.maxSpeedCm3s;
@@ -350,24 +341,21 @@ export function calculateParameters(input: CalcInput): CalcResult {
 
   const thickness = geometry?.spessoreMedio_mm ?? null;
   const projAreaFromStore = geometry?.areaProiettata_cm2 ?? input.projAreaCm2;
-  const pieceVolFromStore = geometry?.volumePezzo_cm3 ?? input.volumeCm3 ?? pieceVol;
+  const pieceVolFromStore = pieceVol;
 
   let suggestedInjectionSpeedCm3s = (thickness ? Math.round(injectionSpeedCm3s * Math.max(0.8, Math.min(1.4, 1 + (1.5 - Math.log10(thickness + 1)) * 0.08))) : injectionSpeedCm3s);
   let computedInjectionPressure_bar = Math.round(Math.min(1500, ((family === 'PP' || family === 'PA66GF') ? 50 : 60) * Math.sqrt((projAreaFromStore || 10))));
-  let fillTime_s = Math.max(0.1, Math.round(((pieceVolFromStore || pieceVol) / Math.max(1, suggestedInjectionSpeedCm3s)) * 100) / 100);
+  const estimatedFillTime = hCalcFillTime(totalShot, suggestedInjectionSpeedCm3s);
 
   // --- Apply press max flow guardrail: compute required flow and clamp to press maxFlow if needed ---
   try {
-    const shotVol = (pieceVolFromStore || pieceVol) || 0;
-    const requiredFlow_cm3_s = shotVol / Math.max(1e-6, fillTime_s);
+    const shotVol = totalShot;
+    const requiredFlow_cm3_s = shotVol / Math.max(1e-6, estimatedFillTime);
     const maxFlow = (effectivePress as any)?.maxInjectionSpeed_cm3_s ?? (effectivePress as any)?.maxInjectionSpeed_cm3s ?? (effectivePress as any)?.maxSpeedCm3s ?? (effectivePress as any)?.maxSpeed_cm3s ?? undefined;
-    if (typeof maxFlow === 'number' && Number.isFinite(maxFlow) && (requiredFlow_cm3_s > maxFlow || suggestedInjectionSpeedCm3s > maxFlow || injectionSpeedCm3s > maxFlow)) {
+    if (typeof maxFlow === 'number' && Number.isFinite(maxFlow) && maxFlow > 0 && (requiredFlow_cm3_s > maxFlow || suggestedInjectionSpeedCm3s > maxFlow || injectionSpeedCm3s > maxFlow)) {
       const cappedFlow = maxFlow;
       // put the machine-cap warning first so it appears in top suggestions
       warnings.unshift(`Limited by press maxInjectionFlow (${cappedFlow} cm³/s)`);
-
-      // adjust fill time to match capped flow
-      fillTime_s = Math.max(0.01, Math.round((shotVol / cappedFlow) * 100) / 100);
 
       // adjust suggested injection speed to the capped flow
       suggestedInjectionSpeedCm3s = cappedFlow;
@@ -421,11 +409,16 @@ export function calculateParameters(input: CalcInput): CalcResult {
     // ignore
   }
   const pressioneIniezione = hCalcInjectionPressure(Number(geom_area) || 0, velIniezione, material as any);
-  const fillTime = hCalcFillTime(Number(geom_vol) || 0, velIniezione);
+  // Injection ends at V/P. Use the same integrated phase time as the V/P display.
+  // With incomplete geometry use the known shot only as a provisional estimate.
+  const fillTime = volumeProfile.switchover_timeMs !== null
+    ? volumeProfile.switchover_timeMs / 1000
+    : hCalcFillTime(totalShot, velIniezione);
+  const fillTime_s = fillTime;
   const vp = volumeProfile.switchover_volumeCm3;
   const pack = hCalcPack(material as any, Number(geom_vol) || 0);
   const cooling = hCalcCoolingTime(Number(geom_spess) || 0);
-  const tonnellaggio = hCalcTonnellaggio(Number(geom_area) || 0, pressioneIniezione);
+  const tonnellaggio = clampForceTon;
   const temperature = hCalcTemperatures(material as any);
 
   const result: any = {
@@ -490,7 +483,10 @@ export function calculateParameters(input: CalcInput): CalcResult {
   result.suggerimenti = suggestions.notes;
   // --- Apply press limits (clamp calculated params to press capabilities) ---
   try {
-    const pressLimitsRes = applyPressLimits(result, effectivePress as any);
+    // A machine cannot reduce the volume physically required by the mold.
+    // Report capacity shortfalls without clipping dose or the V/P geometry.
+    const { shotVolumeCm3: _shot, maxShot_cm3: _legacyShot, ...nonGeometricLimits } = effectivePress;
+    const pressLimitsRes = applyPressLimits(result, nonGeometricLimits);
     const added = pressLimitsRes.warningsAdded || [];
     const clampedFields = pressLimitsRes.clampedFields || [];
     const appliedCorrections = pressLimitsRes.appliedCorrections || [];
@@ -560,8 +556,8 @@ export function buildPackProfile(packPress: number): { step1: number; step2: num
 
 // Wrapper italiano: mappa l'input utente alla forma interna e applica calculateParameters
 export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
-  const machine: any = (input as any).machine ?? {};
-  const mat: any = (input as any).material ?? {};
+  const machine: Partial<UserCalcInput["machine"]> = { ...input.machine };
+  const mat: any = { ...input.material };
 
   // If caller passed only a material id, resolve from catalog (fallback to ABS)
   const providedMatId = String((mat && mat.id) || (input as any).materialId || '').toLowerCase();
@@ -670,7 +666,7 @@ export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
 
   const geometry = (input as any).geometry ?? {};
 
-  const internal = calculateParameters({ material: materialInfo, press: pressProfile, screwDiameter: machine.screwDiameter_mm ?? 0, projAreaCm2: geometry.areaProiettata_cm2, volumeCm3: geometry.volumePezzo_cm3 });
+  const internal = calculateParameters({ material: materialInfo, press: pressProfile, screwDiameter: machine.screwDiameter_mm ?? 0, projAreaCm2: geometry.areaProiettata_cm2, volumeCm3: geometry.volumePezzo_cm3, thicknessMm: geometry.spessoreMedio_mm, mold: input.mold });
 
   const tempAny: any = internal.temperature ?? internal.temperatureSuggestion ?? {};
   const z1 = tempAny.z1 ?? internal.meltTempZones?.[0] ?? 0;
@@ -682,6 +678,17 @@ export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
 
   const tempOut: UserTemperatureOutput = { z1: Math.round(z1), z2: Math.round(z2), z3: Math.round(z3), z4: Math.round(z4), stampo: Math.round(stampo), ugello: Math.round(ugello) };
 
+  const packPressione = positiveProcessValue(internal.packPressione);
+  const packTempo = positiveProcessValue(internal.packTempo);
+  const coolingTime = positiveProcessValue(internal.coolingTime);
+  const warnings = [...(internal.warnings ?? [])];
+  if (packPressione === null || packTempo === null) {
+    warnings.push('Mantenimento da determinare: verificare pressione e tempo di tenuta con una prova in pressa');
+  }
+  if (coolingTime === null) {
+    warnings.push('Raffreddamento da determinare: serve uno spessore utile o un tempo misurato sul ciclo');
+  }
+
   const out: any = {
     volumePezzo: geometry.volumePezzo_cm3,
     shotVolumeCm3: internal.shotVolumeCm3,
@@ -691,7 +698,7 @@ export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
     spessoreMedio: geometry.spessoreMedio_mm,
 
     velIniezione: internal.velIniezione ?? internal.injectionSpeedCm3s ?? internal.suggestedInjectionSpeedCm3s,
-    pressioneIniezione: internal.pressioneIniezione ?? internal.computedInjectionPressure_bar ?? internal.holdingPressureBar,
+    pressioneIniezione: internal.computedInjectionPressure_bar ?? internal.pressioneIniezione,
     fillTime: internal.fillTime ?? internal.fillTime_s,
 
     vp: internal.vpSwitchVolumeCm3 ?? null,
@@ -701,10 +708,10 @@ export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
     switchover_volumePercent: internal.vpSwitchPercentOfShot ?? null,
     injectionProfile: internal.injectionProfile?.steps,
 
-    packPressione: internal.packPressione ?? internal.packPressureBar ?? internal.packPressureBar,
-    packTempo: internal.packTempo ?? internal.packTimeComputedSec ?? internal.packTimeSec,
+    packPressione,
+    packTempo,
 
-    coolingTime: internal.coolingTime ?? internal.coolingFromThicknessSec ?? internal.coolingTimeSec,
+    coolingTime,
 
     velocitaVite: internal.screwRpm,
     contropressione: internal.backPressureBar,
@@ -721,13 +728,13 @@ export function calcolaParametri(input: UserCalcInput): UserCalcOutput {
 
     temperature: tempOut,
 
-    warnings: internal.warnings ?? [],
+    warnings,
     suggerimenti: internal.suggestions ?? [],
   };
 
   (out as any).profiloIniezione = buildInjectionProfile(Number(out.velIniezione ?? 0));
   (out as any).profiloPressione = buildPressureProfile(Number(out.pressioneIniezione ?? 0));
-  (out as any).profiloPack = buildPackProfile(Number(out.packPressione ?? 0));
+  if (packPressione !== null && packTempo !== null) out.profiloPack = buildPackProfile(packPressione);
 
   // separa suggerimenti dal resto per applicare il safety layer
   const { suggerimenti, ...base } = out as any;

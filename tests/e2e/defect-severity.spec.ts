@@ -10,7 +10,7 @@ test('Difetti: cambio severità aggiorna lastDefectFix.severity', async ({ page 
   await injectStores(page, {
     drawing: { glbUrl: '/__playwright_fixture__', previewUrl: '/__playwright_fixture__', volumeCm3: 12 },
     pressId: 'arburg-370-u',
-    materialId: 'PP-HOMO',
+    materialId: 'pp',
   })
 
   await waitForParametriResult(page)

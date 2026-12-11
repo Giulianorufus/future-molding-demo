@@ -54,7 +54,7 @@ async function loadOcctModule(): Promise<OcctModule | null> {
 }
 
 // Build a BufferGeometry from an array of OCCT mesh-like objects
-function buildGeometryFromOcctMeshes(meshes: any[]): THREE.BufferGeometry {
+async function buildGeometryFromOcctMeshes(meshes: any[]): Promise<THREE.BufferGeometry> {
   const geometries: THREE.BufferGeometry[] = [];
 
   for (const m of meshes) {
@@ -81,18 +81,14 @@ function buildGeometryFromOcctMeshes(meshes: any[]): THREE.BufferGeometry {
   if (geometries.length === 0) throw new Error("Nessuna mesh valida da OCCT");
   if (geometries.length === 1) return geometries[0];
 
-  // Try to merge geometries via BufferGeometryUtils when available
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const bufUtils = require("three/examples/jsm/utils/BufferGeometryUtils");
-    const BufferGeometryUtils = bufUtils?.BufferGeometryUtils ?? bufUtils?.default ?? bufUtils;
-    return BufferGeometryUtils.mergeBufferGeometries(geometries, true);
-  } catch (e) {
-    return geometries[0];
-  }
+  const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils');
+  const triangles = geometries.map(geometry => geometry.index ? geometry.toNonIndexed() : geometry);
+  const merged = mergeGeometries(triangles);
+  if (!merged) throw new Error("Impossibile unire tutte le superfici CAD.");
+  return merged;
 }
 
-async function exportGeometryToGlbUrl(geometry: THREE.BufferGeometry): Promise<string> {
+export async function exportGeometryToGlbUrl(geometry: THREE.BufferGeometry): Promise<string> {
   const scene = new THREE.Scene();
   const material = new THREE.MeshStandardMaterial({ metalness: 0.0, roughness: 0.85 });
   const mesh = new THREE.Mesh(geometry, material);
@@ -104,7 +100,7 @@ async function exportGeometryToGlbUrl(geometry: THREE.BufferGeometry): Promise<s
   if (!GLTFExporter) throw new Error("GLTFExporter non disponibile");
 
   const exporter = new GLTFExporter();
-  const arrayBuffer: ArrayBuffer = await new Promise((resolve, reject) => {
+  const arrayBuffer: ArrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
     exporter.parse(
       scene,
       (result: ArrayBuffer | object) => {
@@ -114,7 +110,7 @@ async function exportGeometryToGlbUrl(geometry: THREE.BufferGeometry): Promise<s
       (err: any) => reject(err),
       { binary: true }
     );
-  });
+  }).finally(() => material.dispose());
 
   const blob = new Blob([arrayBuffer], { type: "model/gltf-binary" });
   return URL.createObjectURL(blob);
@@ -251,8 +247,8 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
           previewUrl: null,
           error: null,
           isLoading: false,
-          conversionStatus: 'ready',
-          conversionMessage: undefined,
+          conversionStatus: 'error',
+          conversionMessage: 'Nessuna geometria STEP/IGES leggibile.',
         });
       }
       return fb;
@@ -271,14 +267,14 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
           previewUrl: null,
           error: null,
           isLoading: false,
-          conversionStatus: 'ready',
-          conversionMessage: undefined,
+          conversionStatus: 'error',
+          conversionMessage: 'Nessuna geometria STEP/IGES leggibile.',
         });
       }
       return fb;
     }
 
-    const geometry = buildGeometryFromOcctMeshes(meshes);
+    const geometry = await buildGeometryFromOcctMeshes(meshes);
     geometry.computeBoundingBox();
     const bbox = geometry.boundingBox ?? new THREE.Box3();
     const size = new THREE.Vector3();
@@ -315,7 +311,7 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
 
     let viewerUrl: string;
     try {
-      viewerUrl = await exportGeometryToGlbUrl(geometry);
+      try { viewerUrl = await exportGeometryToGlbUrl(geometry); } finally { geometry.dispose(); }
     } catch (err) {
       const fb = fallbackResult(file, fmt);
       if (isStillCurrent()) {
@@ -324,6 +320,8 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
           glbUrl: null,
           volumeCm3: null,
           surfaceCm2: null,
+          conversionStatus: "error",
+          conversionMessage: "Anteprima STEP/IGES non disponibile: ricetta non calcolata.",
           boundingBox: fb.bbox,
           previewUrl: null,
           error: null,
@@ -334,6 +332,7 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
     }
 
     if (!volume || (volume ?? 0) <= 0) {
+      URL.revokeObjectURL(viewerUrl);
       throw new Error("Geometria non valida: volume pezzo mancante o nullo.");
     }
 
@@ -342,6 +341,7 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
     // of feeding them to molding calculations.
     const bboxVolumeCm3 = (size.x * size.y * size.z) / 1000;
     if (!Number.isFinite(bboxVolumeCm3) || bboxVolumeCm3 <= 0 || volume > bboxVolumeCm3 * 1.001) {
+      URL.revokeObjectURL(viewerUrl);
       throw new Error(`Volume CAD incoerente: ${volume.toFixed(3)} cm³ supera il bounding box (${bboxVolumeCm3.toFixed(3)} cm³). Dato non utilizzato nei calcoli.`);
     }
 
@@ -358,12 +358,15 @@ async function performStepConversion(file: File, fmt: "step" | "iges", conversio
           glbUrl: viewerUrl,
           volumeCm3: geo.volumeCm3,
           surfaceCm2: geo.surfaceCm2,
+          areaBasis: "bounding-box",
           boundingBox: geo.boundingBox,
           previewUrl: null,
         isLoading: false,
         conversionStatus: 'ready',
         conversionMessage: undefined,
       });
+    } else {
+      URL.revokeObjectURL(viewerUrl);
     }
 
     return {

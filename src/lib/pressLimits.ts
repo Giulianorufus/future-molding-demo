@@ -19,7 +19,7 @@ export function applyPressLimits(result: any, pressSpecs?: PressSpecs | null): A
   const pressureField = typeof result.injectionPressure_bar === 'number' ? 'injectionPressure_bar'
     : typeof result.computedInjectionPressure_bar === 'number' ? 'computedInjectionPressure_bar'
     : typeof result.pressioneIniezione === 'number' ? 'pressioneIniezione' : null
-  if (pressureField && Number.isFinite(maxP)) {
+  if (pressureField && Number.isFinite(maxP) && maxP > 0) {
     if (result[pressureField] > maxP) {
       const before = result[pressureField]
       result[pressureField] = maxP
@@ -41,7 +41,7 @@ export function applyPressLimits(result: any, pressSpecs?: PressSpecs | null): A
   }
 
   // pack / packing pressure
-  if (typeof result.pack_bar === 'number' && Number.isFinite(maxP)) {
+  if (typeof result.pack_bar === 'number' && Number.isFinite(maxP) && maxP > 0) {
     if (result.pack_bar > maxP) {
       const before = result.pack_bar
       result.pack_bar = maxP
@@ -66,7 +66,7 @@ export function applyPressLimits(result: any, pressSpecs?: PressSpecs | null): A
   const maxSpeed = (pressSpecs as any).maxInjectionSpeed_cm3s ?? (pressSpecs as any).maxSpeedCm3s
   const speedField = typeof result.injectionSpeed_cm3s === 'number' ? 'injectionSpeed_cm3s'
     : typeof result.injectionSpeedCm3s === 'number' ? 'injectionSpeedCm3s' : null
-  if (speedField && Number.isFinite(maxSpeed)) {
+  if (speedField && Number.isFinite(maxSpeed) && maxSpeed > 0) {
     if (result[speedField] > maxSpeed) {
       const before = result[speedField]
       result[speedField] = maxSpeed
@@ -91,7 +91,7 @@ export function applyPressLimits(result: any, pressSpecs?: PressSpecs | null): A
   const maxShot = (pressSpecs as any).maxShot_cm3 ?? (pressSpecs as any).shotVolumeCm3
   const shotFields = ['shotVolume_cm3', 'shotVolumeCm3', 'vp_cm3', 'vpVolumeCm3']
   for (const f of shotFields) {
-    if (typeof result[f] === 'number' && Number.isFinite(maxShot)) {
+    if (typeof result[f] === 'number' && Number.isFinite(maxShot) && maxShot > 0) {
       if (result[f] > maxShot) {
         const before = result[f]
         result[f] = maxShot

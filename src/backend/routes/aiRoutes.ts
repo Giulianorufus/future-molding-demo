@@ -3,7 +3,6 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import dotenv from "dotenv";
-import fetch from "node-fetch";
 import { analyzeDefectsLocal } from "../../lib/analyzeDefectsLocal";
 
 dotenv.config();

@@ -7,13 +7,17 @@
  */
 import { calcolaParametri as calculateUnified } from '../engine/calcEngine'
 import { linearScrewSpeedToFlowCm3s } from '../engine/units/injectionFlow'
+import type { MoldInput } from '../engine/calcTypes'
 import type { CadAnalysisMeta } from '../types/cadAnalysisMeta'
 
 export type CalculationInput = {
   volumeCm3: number
+  drawingKey?: string
   shotVolumeCm3?: number
   projectedAreaCm2?: number
   cavityCount?: number
+  mold?: MoldInput
+  geometryHash?: string | null
   press?: {
     id: string
     tonnellaggio: number
@@ -40,7 +44,7 @@ export type CalculationResult = {
   screwDiameterMm: number
   injectionFlowCm3s: number
   switchoverMs: number | null
-  times: { injectionMs: number; coolingMs: number }
+  times: { injectionMs: number; coolingMs: number | null }
   cooling: { suggestedC: number }
   unified?: unknown
 }
@@ -78,6 +82,7 @@ export function calcolaParametri(input: CalculationInput, _context?: CalcContext
         ?? undefined,
       maxShotVolume_cm3: press?.maxShotVolumeCm3,
     },
+    mold: input.mold ?? { cavityCount: input.cavityCount },
     geometry: {
       volumePezzo_cm3: input.volumeCm3,
       volumeTotale_cm3: input.shotVolumeCm3 ?? input.volumeCm3,
@@ -102,7 +107,7 @@ export function calcolaParametri(input: CalculationInput, _context?: CalcContext
     switchoverMs,
     times: {
       injectionMs: Math.max(1, Math.round(fillSec * 1000)),
-      coolingMs: Math.max(1, Math.round(coolingSec * 1000)),
+      coolingMs: coolingSec > 0 ? Math.round(coolingSec * 1000) : null,
     },
     cooling: {
       suggestedC: Math.round(toFinite(out?.temperature?.stampo, material?.recommendedTemperatureC ?? 60)),

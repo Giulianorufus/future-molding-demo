@@ -14,17 +14,47 @@ npm ci
 npm run dev:safe
 ```
 
-L'applicazione e' disponibile su `http://127.0.0.1:3000`.
+L'applicazione e' disponibile su `http://127.0.0.1:3000`. Il percorso
+operatore funziona in locale, senza API. Per avviare separatamente le API:
+`npm run backend:start` (predefinito: solo loopback, porta 4000;
+`GET /healthz` verifica l'avvio del processo). L'uso remoto richiede
+configurazione di database, autenticazione e proxy. La registrazione operatore
+è disattivata finché non viene abilitata esplicitamente con
+`ALLOW_OPERATOR_REGISTRATION=1`; non crea amministratori.
+
+Per creare il pacchetto desktop eseguire `npm run electron:build`. L'app
+installata carica la build inclusa; non richiede un server Vite in esecuzione.
+Prima di distribuirla verificare il pacchetto sul sistema operativo di destinazione.
 
 ## Flusso operatore
 
-1. Apri il Wizard e carica un disegno STEP/IGES, GLB o STL.
+1. Apri il Wizard e carica un disegno STEP/IGES, un GLB autonomo in unità glTF o uno STL in millimetri. L'area XY è un'approssimazione, non la sagoma nell'asse di apertura.
+   Il file resta in **Disegni**; riaprirlo avvia una nuova stampata. La ricetta
+   non viene ripristinata automaticamente al riavvio. Dopo il calcolo usa
+   **Salva stampata** e assegna un nome: **Disegni → Stampate salvate** riapre
+   il disegno originale e ricalcola la ricetta con stampo, pressa, vite,
+   materiale e attacchi salvati. Puoi scaricare separatamente la ricetta
+   archiviata invariata, anche se il ricalcolo non è disponibile.
+   Ogni salvataggio conserva una versione; le prove della stessa stampata
+   restano collegate. Le prove precedenti senza collegamento restano
+   consultabili nel registro generale. L’archivio è locale al browser.
 2. Configura stampo: cavita', sistema di alimentazione e, per canale freddo, canali/materozza.
 3. Seleziona pressa, modello e diametro vite.
 4. Seleziona il materiale e calcola i parametri.
 5. Nella schermata Parametri puoi consultare la sintesi, selezionare gate nella simulazione qualitativa e usare **Esporta ricetta** per generare JSON, CSV e PDF.
 
 Il CAD descrive un pezzo singolo: cavita' e canali sono configurazione dello stampo. La simulazione e' qualitativa e non sostituisce un solver Moldflow validato.
+
+## Qualità e carico della stampata
+
+In una versione archiviata, **Carico pressa e stampo** confronta due serie registrate
+dall'operatore. Specifica grado/lotto, criterio di idoneità, una sola modifica
+effettiva, stesso metodo di misura e condizioni stabilizzate. I dati opzionali
+(chiusura impostata o misurata, picco di pressione con riferimento esplicito, tempo
+ciclo) restano separati. Uno scarto o un aumento di un altro indicatore non diventa
+un successo. Esiti e misure restano associati alla versione specifica in archivio.
+La schermata non calcola la forza ottimale, non stima usura o consumo, non autorizza
+cambi macchina e non sostituisce le verifiche di reparto.
 
 ## Verifiche
 
@@ -102,7 +132,8 @@ npm run policy:publish # append KB -> build -> pubblica public/policy/recommende
 ## Gate Freeze policy
 
 - La policy Gate Freeze genera raccomandazioni di holding time per `recipeFingerprint` (plateau peso vs holding) e le pubblica in `public/gate-freeze/recommended_by_recipeFingerprint.json`.
-- In UI (Parametri) la raccomandazione può essere applicata con guardrail (confidence/points/limiti) ed è sempre reversibile.
+- In Parametri il confronto usa l’identificatore della ricetta corrente. Il tempo suggerito è applicabile solo su conferma e con un mantenimento già definito; nessuna modifica automatica di pressione o tempo. Il ripristino conserva la ricetta iniziale.
+- Il Registro delle prove ha un backup JSON separato. Il ripristino aggiunge solo gli ID non già presenti.
 - I CSV di produzione usati per generare la policy **non devono essere committati** nel repo (contengono dati di processo).
 - Mantieni i dati reali in percorsi locali (es. `data/production/`) e pubblica solo il JSON “policy” risultante.
 - Se una raccomandazione non esiste per un fingerprint, la UI non applica nulla.

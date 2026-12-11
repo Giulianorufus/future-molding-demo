@@ -6,6 +6,7 @@ export type RecipeMeta = {
   appVersion: string;
   pressCatalogVersion: string;
   recipeFingerprint?: string;
+  sourceRecipeFingerprint?: string;
   materialsVersion: string;
 };
 

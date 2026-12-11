@@ -50,3 +50,52 @@ test('saves a press trial and restores it only in the history for its defect', (
   expect(screen.getByText('Segno ancora visibile')).toBeTruthy()
   expect(screen.getByText('Ricetta precedente ripristinata in pressa.')).toBeTruthy()
 })
+
+test('links only the proposal explicitly tried by the operator', () => {
+  const trial = { parameter: 'Tempo di mantenimento', unit: 's', before: 3, after: 3.15, reason: 'Finestra validata' }
+  const evidence = { fileName: 'Pezzo.stp', point: { x: 1, y: 2, z: 3 }, observations: [{ question: 'Dove?', answer: 'Nervatura' }] }
+  const { rerender } = render(<DefectOutcomeLog defectId="sink-mark" trial={trial} evidence={evidence} />)
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ho provato la modifica proposta/ }))
+  fireEvent.change(screen.getByLabelText('Esito in pressa'), { target: { value: 'PARTIAL_SUCCESS' } })
+  fireEvent.change(screen.getByLabelText('Note sulla prova'), { target: { value: 'Nota della prima prova' } })
+  fireEvent.click(screen.getByLabelText('Ho ripristinato la ricetta precedente in pressa'))
+
+  const newTrial = { ...trial, after: 3.2 }
+  rerender(<DefectOutcomeLog defectId="sink-mark" trial={newTrial} evidence={evidence} />)
+  expect(screen.getByRole('checkbox', { name: /Ho provato la modifica proposta/ })).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Salva esito' })).toBeDisabled()
+
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ho provato la modifica proposta/ }))
+  expect(screen.getByLabelText('Esito in pressa')).toHaveValue('')
+  expect(screen.getByLabelText('Note sulla prova')).toHaveValue('')
+  expect(screen.getByLabelText('Ho ripristinato la ricetta precedente in pressa')).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Salva esito' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Esito in pressa'), { target: { value: 'SUCCESS' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Salva esito' }))
+  const [record] = JSON.parse(localStorage.getItem('fm:defect-outcomes') ?? '[]')
+  expect(record.status).toBe('SUCCESS')
+  expect(record.metadata.appliedTrial).toEqual(newTrial)
+  expect(record.metadata.evidence).toEqual(evidence)
+  rerender(<DefectOutcomeLog defectId="sink-mark" evidence={{ observations: [] }} />)
+  expect(screen.getByText('Disegno · Pezzo.stp')).toBeInTheDocument()
+  expect(screen.getByText('Dove? · Nervatura')).toBeInTheDocument()
+  expect(record.metadata.action).toBe('Tempo di mantenimento 3 → 3,2 s')
+})
+
+test('requires a new outcome if confirmed observations change, without clearing saved history', () => {
+  const saved = { id: 'existing', status: 'FAILED', metadata: { defectId: 'flash', action: 'Prova già registrata' } }
+  localStorage.setItem('fm:defect-outcomes', JSON.stringify([saved]))
+  const evidence = { fileName: 'Pezzo.stp', observations: [{ question: 'Dove?', answer: 'Diffusa' }] }
+  const { rerender } = render(<DefectOutcomeLog defectId="flash" evidence={evidence} />)
+  fireEvent.change(screen.getByLabelText('Modifica provata'), { target: { value: 'Controllo delle battute' } })
+  fireEvent.change(screen.getByLabelText('Esito in pressa'), { target: { value: 'FAILED' } })
+  rerender(<DefectOutcomeLog defectId="flash" evidence={{ ...evidence, observations: [{ ...evidence.observations[0] }] }} />)
+  expect(screen.getByRole('button', { name: 'Salva esito' })).toBeEnabled()
+
+  rerender(<DefectOutcomeLog defectId="flash" evidence={{ ...evidence, observations: [{ question: 'Dove?', answer: 'Localizzata' }] }} />)
+  expect(screen.getByLabelText('Modifica provata')).toHaveValue('')
+  expect(screen.getByLabelText('Esito in pressa')).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'Salva esito' })).toBeDisabled()
+  expect(screen.getByText(/Prova già registrata/)).toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('fm:defect-outcomes') ?? '[]')).toEqual([saved])
+})
