@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "backend:start": "node --import tsx src/backend/start.ts",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -27,7 +28,7 @@
     "copy-occt": "node ./scripts/copy-occt-dist.cjs",
     "postinstall": "npm run copy-occt",
     "electron:dev": "concurrently \"npm run dev\" \"npx wait-on http://localhost:5173 && electron .\"",
-    "electron:build": "npx electron-builder",
+    "electron:build": "npm run build && electron-builder",
     "e2e": "concurrently \"npm run dev\" \"npx wait-on http://localhost:5173 && npx playwright test\"",
     "e2e:simulate": "node scripts/e2e-simulate-upload.mjs",
     "test:e2e": "playwright test",
@@ -38,7 +39,7 @@
     "gate:freeze:publish": "node tools/gate-freeze-publish.mjs",
     "policy:publish": "node tools/policy-publish.mjs"
   },
-  "main": "electron/main.js",
+  "main": "electron/main.cjs",
   "build": {
     "appId": "com.forma.facile.parametro",
     "files": [

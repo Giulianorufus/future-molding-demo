@@ -5,35 +5,15 @@ import helmet from "helmet";
 import dotenv from "dotenv";
 dotenv.config();
 
-let pressRoutes: any = undefined;
-let userRoutes: any = undefined;
-let aiRoutes: any = undefined;
-let paramsRoutes: any = undefined;
-let calcAutoRoutes: any = undefined;
-let knowledgeRoutes: any = undefined;
+import pressRoutes from "./routes/pressRoutes";
+import userRoutes from "./routes/userRoutes";
+import aiRoutes from "./routes/aiRoutes";
+import paramsRoutes from "./routes/paramsRoutes";
+import calcRoutes from "./routes/calcRoutes";
+import { createKnowledgeRoutes } from "./routes/knowledgeRoutes";
 import { authMiddleware } from "./auth";
 import { createKnowledgeRepository } from "./services/knowledgeRepositoryFactory";
 import { createKnowledgeService } from "./services/knowledgeService";
-
-// Lazy-load route modules so tests can import `app` without transforming all deps (node-fetch ESM)
-if (!process.env.DISABLE_BACKEND_ROUTES) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    pressRoutes = require('./routes/pressRoutes').default;
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    userRoutes = require('./routes/userRoutes').default;
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    aiRoutes = require('./routes/aiRoutes').default;
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    paramsRoutes = require('./routes/paramsRoutes').default;
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    calcAutoRoutes = require('./routes/calcAutoRoutes').default;
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    knowledgeRoutes = require('./routes/knowledgeRoutes').createKnowledgeRoutes;
-  } catch (e) {
-    // in test environments some dependencies (ESM-only) may fail to load; skip registering those routes
-  }
-}
 import { getTelemetry, averageParseMs } from "../lib/cadTelemetry";
 
 export const app = express();
@@ -44,31 +24,9 @@ app.use(express.json({ limit: "100kb" }));
 // Security headers
 app.use(helmet());
 
-// Simple request logger with body redaction to avoid leaking secrets/PII in logs
+// Do not write CAD, recipe data or credentials to request logs.
 app.use((req, _res, next) => {
-  try {
-    const safeBody = (() => {
-      if (!req.body) return undefined;
-      const clone = Array.isArray(req.body) ? [] : {};
-      const keys = Object.keys(req.body || {});
-      for (const k of keys) {
-        try {
-          if (/password|token|secret|apiKey|authorization|email/i.test(k)) {
-            (clone as any)[k] = "[REDACTED]";
-          } else {
-            const v = req.body[k];
-            if (typeof v === "string" && v.length > 300) (clone as any)[k] = v.slice(0, 200) + "...[TRUNC]";
-            else (clone as any)[k] = v;
-          }
-        } catch (_) {
-          (clone as any)[k] = "[UNLOGGABLE]";
-        }
-      }
-      return clone;
-    })();
-    const authPresent = !!req.headers.authorization;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} auth=${authPresent} body=${JSON.stringify(safeBody)}`);
-  } catch (_) {}
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
   next();
 });
 
@@ -107,21 +65,28 @@ app.use((req, res, next) => {
     const publicPaths = ['/api/user/login', '/api/user/register'];
     if (publicPaths.includes(req.path)) return next();
     return authMiddleware(req, res, next);
-  } catch (e) {
-    return next();
+  } catch (error) {
+    return next(error);
   }
 });
 
-// Routes
-if (pressRoutes) app.use("/api/press", pressRoutes);
-if (userRoutes) app.use("/api/user", userRoutes);
-if (aiRoutes) app.use("/api/ai", aiLimiter, aiRoutes);
-if (paramsRoutes) app.use("/api/params", paramsRoutes);
-if (calcAutoRoutes) app.use("/api/calc", calcAutoRoutes);
-if (knowledgeRoutes) {
-  const repository = createKnowledgeRepository()
-  const service = createKnowledgeService(repository)
-  app.use("/api/knowledge", knowledgeRoutes(service))
+// Do not report a healthy server if application routes failed to load.
+if (process.env.DISABLE_BACKEND_ROUTES !== "1") {
+  app.use("/api/press", pressRoutes);
+  app.use("/api/user", userRoutes);
+  app.use("/api/ai", aiLimiter, aiRoutes);
+  app.use("/api/params", paramsRoutes);
+  app.use("/api/calc", calcRoutes);
+  let knowledgeRouter: ReturnType<typeof createKnowledgeRoutes> | undefined;
+  app.use("/api/knowledge", (req, res, next) => {
+    try {
+      knowledgeRouter ??= createKnowledgeRoutes(createKnowledgeService(createKnowledgeRepository()));
+      return knowledgeRouter(req, res, next);
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.get("/healthz", (_req, res) => res.json({ ok: true }));
 }
 
 // Dev-only telemetry endpoint for debug in non-production or when explicitly enabled
@@ -137,30 +102,5 @@ if (devEnabled) {
     } catch (e) {
       res.status(500).json({ error: 'failed to read telemetry' });
     }
-  });
-}
-
-// Start (only when run directly)
-const PORT = process.env.PORT || 4000;
-if (typeof require !== 'undefined' && require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-    // optional: verify calc engine integrity if expected hash provided
-    (async () => {
-      try {
-        const expected = process.env.CALC_ENGINE_HASH;
-        if (!expected) return;
-        // lazy import
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { computeCalcEngineHash } = require('../engine/calcEngine');
-        if (typeof computeCalcEngineHash === 'function') {
-          const h = await computeCalcEngineHash();
-          if (h && h !== expected) console.warn('CALC ENGINE HASH MISMATCH — possible tampering or build mismatch');
-          else console.log('Calc engine integrity OK');
-        }
-      } catch (e) {
-        console.warn('Failed to verify calc engine integrity', e && e.message);
-      }
-    })();
   });
 }

@@ -14,11 +14,24 @@ npm ci
 npm run dev:safe
 ```
 
-L'applicazione e' disponibile su `http://127.0.0.1:3000`.
+L'applicazione e' disponibile su `http://127.0.0.1:3000`. Il percorso
+operatore funziona in locale, senza API. Per avviare separatamente le API:
+`npm run backend:start` (predefinito: solo loopback, porta 4000;
+`GET /healthz` verifica l'avvio del processo). L'uso remoto richiede
+configurazione di database, autenticazione e proxy. La registrazione operatore
+è disattivata finché non viene abilitata esplicitamente con
+`ALLOW_OPERATOR_REGISTRATION=1`; non crea amministratori.
+
+Per creare il pacchetto desktop eseguire `npm run electron:build`. L'app
+installata carica la build inclusa; non richiede un server Vite in esecuzione.
+Prima di distribuirla verificare il pacchetto sul sistema operativo di destinazione.
 
 ## Flusso operatore
 
-1. Apri il Wizard e carica un disegno STEP/IGES, GLB o STL.
+1. Apri il Wizard e carica un disegno STEP/IGES, un GLB autonomo in unità glTF o uno STL in millimetri. L'area XY è un'approssimazione, non la sagoma nell'asse di apertura.
+   Il file resta in **Disegni**; riaprirlo avvia una nuova stampata. La ricetta
+   non viene ripristinata da sola al riavvio: ricalcola dalla configurazione o usa
+   l'esportazione già salvata.
 2. Configura stampo: cavita', sistema di alimentazione e, per canale freddo, canali/materozza.
 3. Seleziona pressa, modello e diametro vite.
 4. Seleziona il materiale e calcola i parametri.
@@ -102,7 +115,8 @@ npm run policy:publish # append KB -> build -> pubblica public/policy/recommende
 ## Gate Freeze policy
 
 - La policy Gate Freeze genera raccomandazioni di holding time per `recipeFingerprint` (plateau peso vs holding) e le pubblica in `public/gate-freeze/recommended_by_recipeFingerprint.json`.
-- In UI (Parametri) la raccomandazione può essere applicata con guardrail (confidence/points/limiti) ed è sempre reversibile.
+- In Parametri il confronto usa l’identificatore della ricetta corrente. Il tempo suggerito è applicabile solo su conferma e con un mantenimento già definito; nessuna modifica automatica di pressione o tempo. Il ripristino conserva la ricetta iniziale.
+- Il Registro delle prove ha un backup JSON separato. Il ripristino aggiunge solo gli ID non già presenti.
 - I CSV di produzione usati per generare la policy **non devono essere committati** nel repo (contengono dati di processo).
 - Mantieni i dati reali in percorsi locali (es. `data/production/`) e pubblica solo il JSON “policy” risultante.
 - Se una raccomandazione non esiste per un fingerprint, la UI non applica nulla.

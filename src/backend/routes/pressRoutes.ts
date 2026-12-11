@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authMiddleware } from "../auth";
 import { z } from "zod";
-import { pool } from "../db";
+import { getPool } from "../db";
 
 const router = Router();
 
@@ -19,7 +19,7 @@ const pressSchema = z.object({
 // GET tutte le presse
 router.get("/", async (_req, res) => {
   try {
-    const result = await pool.query(
+    const result = await getPool().query(
       "SELECT id, brand, model, screw_diameter_mm, max_shot_cm3, max_inj_cm3_s, clamp_kN FROM press ORDER BY brand, model"
     );
     res.json(result.rows);
@@ -34,7 +34,7 @@ router.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid id" });
   try {
-    const result = await pool.query(
+    const result = await getPool().query(
       "SELECT id, brand, model, screw_diameter_mm, max_shot_cm3, max_inj_cm3_s, clamp_kN FROM press WHERE id = $1",
       [id]
     );
@@ -50,7 +50,7 @@ router.get("/:id", async (req, res) => {
 router.post("/", authMiddleware, async (req, res) => {
   try {
     const parsed = pressSchema.parse(req.body);
-    const result = await pool.query(
+    const result = await getPool().query(
       `INSERT INTO press (brand, model, screw_diameter_mm, max_shot_cm3, max_inj_cm3_s, clamp_kN)
        VALUES ($1,$2,$3,$4,$5,$6)
        RETURNING id, brand, model, screw_diameter_mm, max_shot_cm3, max_inj_cm3_s, clamp_kN`,
@@ -80,7 +80,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
 
   try {
     const parsed = pressSchema.parse(req.body);
-    const result = await pool.query(
+    const result = await getPool().query(
       `UPDATE press
        SET brand = $1,
            model = $2,
@@ -116,7 +116,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid id" });
   try {
-    const result = await pool.query("DELETE FROM press WHERE id = $1", [id]);
+    const result = await getPool().query("DELETE FROM press WHERE id = $1", [id]);
     if (result.rowCount === 0) return res.status(404).json({ error: "Not found" });
     res.status(204).send();
   } catch (err) {
