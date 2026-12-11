@@ -5,6 +5,7 @@ import { getDefectGuide, type DiagnosticAnswers } from '@/engine/knowledge/guide
 import { getDefectTrialKind, getNextDefectTrialCheck, proposeDefectRecipeTrial } from '@/engine/knowledge/defectRecipeTrial'
 import DefectOutcomeLog, { type DefectTrialEvidence } from './DefectOutcomeLog'
 import { usePressStore } from '@/stores/pressStore'
+import type { RecipeSnapshot } from '@/engine/recipeExport/recipeTypes'
 import type { KnowledgeResult } from '@/engine/knowledge/types'
 
 const emptyWindow = { current: '', minimum: '', maximum: '' }
@@ -16,12 +17,13 @@ type Props = {
   defectId: string
   severity: string
   result: CalculationResult | null
+  activeRecipe?: RecipeSnapshot | null
   volumeCm3: number | null
   pressId: string | null
   materialId: string | null
 }
 
-export default function GuidedDefectDiagnosis({ defectId, severity, result, volumeCm3, pressId, materialId, gateHintKey, defectPoint, drawingFileName }: Props) {
+export default function GuidedDefectDiagnosis({ defectId, severity, result, volumeCm3, pressId, materialId, gateHintKey, defectPoint, drawingFileName, activeRecipe }: Props) {
   const guide = getDefectGuide(defectId)
   const [answers, setAnswers] = useState<DiagnosticAnswers>({})
   const [confirmedHint, setConfirmedHint] = useState<string>()
@@ -154,7 +156,7 @@ export default function GuidedDefectDiagnosis({ defectId, severity, result, volu
       <p className="mt-1">Domande e ordine delle verifiche sono regole qualitative di Future Molding. Le condizioni di prova dipendono dal grado materiale e dai limiti di pressa e stampo.</p>
     </details>
   </section>
-    <DefectOutcomeLog defectId={guide.id} pressId={pressId} materialId={materialId} result={result}
+    <DefectOutcomeLog defectId={guide.id} pressId={pressId} materialId={materialId} result={result} activeRecipe={activeRecipe}
       evidence={{ fileName: drawingFileName, point: defectPoint, observations: recordedObservations }}
       trial={trial ? { ...trial, parameter, unit } : null} />
   </>

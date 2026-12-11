@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { knowledgeOutcomeSchema, type KnowledgeOutcomeSchema } from '@/engine/knowledge/knowledgeOutcome.schema'
+import type { KnowledgeOutcomeSchema } from '@/engine/knowledge/knowledgeOutcome.schema'
 import type { CalculationResult } from '@/core/calcEngine'
 import { buildOperatorRecipeView } from './operatorRecipe/buildOperatorRecipeView'
+import type { RecipeSnapshot } from '@/engine/recipeExport/recipeTypes'
+import { downloadBlob } from '@/utils/download'
+import { exportDefectOutcomes, importDefectOutcomes, readDefectOutcomes, writeDefectOutcomes } from '@/services/defectOutcomeArchive'
 
 const recipeFields = [
   { key: 'screwDiameterMm', label: 'Vite', unit: 'mm' },
@@ -12,7 +15,7 @@ const recipeFields = [
   { key: 'requiredClampTon', label: 'Chiusura', unit: 't' },
   { key: 'holdingPressureBar', label: 'Mantenimento', unit: 'bar' },
   { key: 'holdingTimeSec', label: 'Tempo mantenimento', unit: 's' },
-  { key: 'coolingTimeMs', label: 'Raffreddamento', unit: 'ms' },
+  { key: 'coolingTimeSec', label: 'Raffreddamento', unit: 's' },
 ] as const
 
 const recipeNumber = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 6 })
@@ -27,8 +30,6 @@ function summarizeRecipe(snapshot: unknown) {
   })
 }
 
-const storageKey = 'fm:defect-outcomes'
-const outcomeLogSchema = knowledgeOutcomeSchema.array()
 const labels = {
   SUCCESS: 'Risolto',
   PARTIAL_SUCCESS: 'Migliorato',
@@ -57,10 +58,7 @@ interface Props {
   pressId?: string | null
   materialId?: string | null
   result?: CalculationResult | null
-}
-
-function readOutcomes() {
-  return outcomeLogSchema.parse(JSON.parse(localStorage.getItem(storageKey) ?? '[]'))
+  activeRecipe?: RecipeSnapshot | null
 }
 
 interface OutcomeSubmission {
@@ -133,18 +131,19 @@ function OutcomeForm({ trial, saveOutcome }: { trial?: Trial | null; saveOutcome
   )
 }
 
-export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence }: Props) {
+export default function DefectOutcomeLog({ defectId, pressId, materialId, result, trial, evidence, activeRecipe }: Props) {
   const [records, setRecords] = useState(() => {
     try {
-      return readOutcomes()
+      return readDefectOutcomes()
     } catch {
       return null
     }
   })
+  const [backupStatus, setBackupStatus] = useState('')
   const recipe = result ? buildOperatorRecipeView(result) : null
   const recipeSnapshot = recipe ? Object.fromEntries(recipeFields.map(({ key }) => [key, recipe[key]])) : null
   // An unsubmitted result belongs to this exact trial and observation context, not the next one.
-  const draftKey = JSON.stringify([defectId, pressId, materialId, recipeSnapshot, trial ?? null, evidence ?? null])
+  const draftKey = JSON.stringify([defectId, pressId, materialId, recipeSnapshot, trial ?? null, evidence ?? null, activeRecipe?.meta.timestampISO ?? null])
 
   function saveOutcome({ change, status, notes, restored, appliedTrial }: OutcomeSubmission) {
     try {
@@ -160,12 +159,22 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
           pressId,
           materialId,
           recipeSnapshot,
+          ...(activeRecipe ? {
+            recipeReference: {
+              fingerprint: activeRecipe.meta.recipeFingerprint,
+              calculatedAt: activeRecipe.meta.timestampISO,
+              drawing: activeRecipe.input?.cad,
+              mold: activeRecipe.input?.mold,
+              press: activeRecipe.press,
+              material: activeRecipe.material,
+            },
+          } : {}),
           ...(evidence && (evidence.fileName || evidence.point || evidence.observations.length) ? { evidence } : {}),
           createdAtISO: new Date().toISOString(),
         },
       }
-      const next = [record, ...readOutcomes()]
-      localStorage.setItem(storageKey, JSON.stringify(next))
+      const next = [record, ...readDefectOutcomes()]
+      writeDefectOutcomes(next)
       setRecords(next)
       return true
     } catch {
@@ -181,6 +190,30 @@ export default function DefectOutcomeLog({ defectId, pressId, materialId, result
       <p className="mt-1 text-sm text-slate-600">Annota cosa hai provato in pressa. Il registro è salvato in questo browser. Se il calcolo è disponibile, salva anche i parametri mostrati dall’app in questo momento.</p>
       <p className="mt-1 text-sm text-slate-600">Salva l’esito prima di cambiare prova o risposte: il modulo non salvato si svuota, lo storico resta.</p>
       <OutcomeForm key={draftKey} trial={trial} saveOutcome={saveOutcome} />
+      <details className="mt-4 text-sm">
+        <summary>Backup del registro</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className="fm-action" onClick={() => {
+            try {
+              downloadBlob('future-molding-registro-prove.json', new Blob([exportDefectOutcomes()], { type: 'application/json' }))
+              setBackupStatus('Backup pronto.')
+            } catch { setBackupStatus('Impossibile esportare il registro.') }
+          }}>Esporta tutte le prove</button>
+          <label>Ripristina da backup
+            <input type="file" accept=".json,application/json" className="block" onChange={async event => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (!file) return
+              try {
+                const restored = importDefectOutcomes(await file.text())
+                setRecords(restored.next)
+                setBackupStatus(`Prove aggiunte: ${restored.count}. Le prove esistenti non sono state sovrascritte.`)
+              } catch { setBackupStatus('Backup non leggibile. Nessuna prova modificata.') }
+            }} />
+          </label>
+        </div>
+        {backupStatus && <p role="status">{backupStatus}</p>}
+      </details>
       {records === null && <p className="mt-3 text-sm" role="alert">Registro locale non leggibile.</p>}
       {!!matchingRecords?.length && (
         <ul aria-label="Esiti registrati per questo difetto" className="mt-4 max-h-72 space-y-3 overflow-y-auto text-sm">

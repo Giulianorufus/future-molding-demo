@@ -25,11 +25,12 @@ export default function DifettiPage() {
   const pressId = usePressStore(s => s.selectedPressId)
   const screwDiameter = usePressStore(s => s.selectedScrewDiameter_mm)
   const materialId = useMaterialStore(s => s.selectedMaterialId)
+  const activeRecipe = useParametriStore(s => s.recipeSnapshot)
   const calculatedResult = useParametriStore(s => s.result)
   const lastInput = useParametriStore(s => s.lastInput)
   const loading = useParametriStore(s => s.loading)
   const error = useParametriStore(s => s.error)
-  const result = !loading && !error && conversionStatus !== 'converting' && conversionStatus !== 'error' &&
+  const result = activeRecipe && !loading && !error && conversionStatus !== 'converting' && conversionStatus !== 'error' &&
     volumeCm3 && pressId && materialId && lastInput?.drawingKey === drawingKey &&
     lastInput.press?.id === pressId && lastInput.press.screwDiameterMm === (screwDiameter ?? undefined) &&
     lastInput.material?.id === materialId ? calculatedResult : null
@@ -110,7 +111,7 @@ export default function DifettiPage() {
           </dl> : !loading && <p className="text-slate-500">Completa il Wizard per ottenere la ricetta iniziale.</p>}
         </section>
       </div>
-      {selectedDefectId ? <GuidedDefectDiagnosis key={JSON.stringify([observationKey, selectedPin?.local ?? null])} gateHintKey={pointHint} defectPoint={selectedPin?.local} drawingFileName={sourceFileName} defectId={selectedDefectId} severity={selectedSeverity} result={result} volumeCm3={volumeCm3} pressId={pressId} materialId={materialId} /> : <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm">Scegli il difetto: ti guiderò attraverso tre domande per ordinare le cause possibili e le azioni.</p>}
+      {selectedDefectId ? <GuidedDefectDiagnosis key={JSON.stringify([observationKey, selectedPin?.local ?? null])} gateHintKey={pointHint} defectPoint={selectedPin?.local} drawingFileName={sourceFileName} defectId={selectedDefectId} severity={selectedSeverity} result={result} activeRecipe={result ? activeRecipe : null} volumeCm3={volumeCm3} pressId={pressId} materialId={materialId} /> : <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm">Scegli il difetto: ti guiderò attraverso tre domande per ordinare le cause possibili e le azioni.</p>}
     </div>
   </div>
 }
