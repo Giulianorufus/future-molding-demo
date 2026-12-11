@@ -45,6 +45,17 @@ Prima di distribuirla verificare il pacchetto sul sistema operativo di destinazi
 
 Il CAD descrive un pezzo singolo: cavita' e canali sono configurazione dello stampo. La simulazione e' qualitativa e non sostituisce un solver Moldflow validato.
 
+## Qualità e carico della stampata
+
+In una versione archiviata, **Carico pressa e stampo** confronta due serie registrate
+dall'operatore. Specifica grado/lotto, criterio di idoneità, una sola modifica
+effettiva, stesso metodo di misura e condizioni stabilizzate. I dati opzionali
+(chiusura impostata o misurata, picco di pressione con riferimento esplicito, tempo
+ciclo) restano separati. Uno scarto o un aumento di un altro indicatore non diventa
+un successo. Esiti e misure restano associati alla versione specifica in archivio.
+La schermata non calcola la forza ottimale, non stima usura o consumo, non autorizza
+cambi macchina e non sostituisce le verifiche di reparto.
+
 ## Verifiche
 
 ```powershell

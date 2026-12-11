@@ -4,6 +4,7 @@ import { useDrawingStore } from '@/stores/drawingStore'
 import { useParametriStore } from '@/stores/parametriStore'
 import { useStampataStore } from '@/stores/stampataStore'
 import { readStampataTrials } from '@/services/stampataArchive'
+import ObserveProcessLoad from './ObserveProcessLoad'
 import { downloadSavedRecipe } from './SavedStampate'
 
 export default function OpenedStampata() {
@@ -38,5 +39,8 @@ export default function OpenedStampata() {
       <button type="button" className="fm-action" onClick={() => downloadSavedRecipe(saved)}>Scarica ricetta salvata</button>
       <Link to="/difetti" className="fm-action">{trialCount === null ? 'Apri Difetti' : `Difetti e prove (${trialCount})`}</Link>
     </div>
+    {setupChanged
+      ? <p className="text-sm">Per registrare un confronto con la nuova configurazione, salvala come nuova versione.</p>
+      : <ObserveProcessLoad key={saved.id} revisionId={saved.id} />}
   </section>
 }
