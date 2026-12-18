@@ -50,7 +50,10 @@ export default function Step2Press({ onNext, onBack }: { onNext?: () => void; on
         <div>
           {selectedPress?.dataStatus === 'reference' && (
             <div className="mb-2 rounded border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900">
-              Configurazione di riferimento: verificare i dati della targa prima di trasferire la ricetta alla pressa.
+              <p>Configurazione di riferimento: verificare i dati di targa prima di trasferire la ricetta alla pressa.</p>
+              {selectedPress.id === 'arburg-370-u'
+                ? <p>Questa scheda storica non rappresenta la 370 U 600-170 con vite Ø30 mm: per quella pressa scegli la scheda dedicata.</p>
+                : <p>{selectedPress.source}</p>}
             </div>
           )}
           {selectedPress && selectedPress.screwDiameters.length > 0 ? (

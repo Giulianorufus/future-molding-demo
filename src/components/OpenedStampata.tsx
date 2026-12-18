@@ -41,6 +41,6 @@ export default function OpenedStampata() {
     </div>
     {setupChanged
       ? <p className="text-sm">Per registrare un confronto con la nuova configurazione, salvala come nuova versione.</p>
-      : <ObserveProcessLoad key={saved.id} revisionId={saved.id} />}
+      : <ObserveProcessLoad key={saved.id} revisionId={saved.id} snapshot={saved.recipe} />}
   </section>
 }

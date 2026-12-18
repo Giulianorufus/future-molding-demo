@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import ExportRecipeButton from './ExportRecipeButton'
+import ClampEvidence from './ClampEvidence'
 import SaveStampata from './SaveStampata'
 import { useDrawingStore } from '@/stores/drawingStore'
 import { useParametriStore } from '../stores/parametriStore'
@@ -71,11 +72,11 @@ export default function OperatorRecipePanel({ result, compatibility }: OperatorR
         </section>
       )}
 
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Metric label="Volume stimato della stampata" value={dose} source="Pezzi e canali freddi. Il dosaggio pressa dipende anche dal cuscino e dal riferimento della vite." highlight={recipe.shotVolumeCm3 === null} />
         <Metric label="Commutazione V/P · volume iniettato" value={vp} source="Volume iniettato stimato. Verificare il riferimento della posizione vite sul pannello." highlight={recipe.vpVolumeCm3 === null} />
-        <Metric label="Chiusura richiesta" value={show(recipe.requiredClampTon, 't')} source="Stima del motore · verificare area proiettata e pressione in cavità" highlight={recipe.requiredClampTon === null} />
       </dl>
+      <ClampEvidence estimateTon={recipe.requiredClampTon} snapshot={snapshot} />
       {recipe.vpVolumeCm3 !== null && (
         <p className="text-sm text-blue-800">
           {recipe.vpPercentOfShot !== null && numberFormatter.format(recipe.vpPercentOfShot) + '% della dose'}

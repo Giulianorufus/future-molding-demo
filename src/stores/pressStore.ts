@@ -15,6 +15,8 @@ export type PressSpec = {
   maxSpeedMmPerS: number
   maxInjectionFlowCm3s?: number
   clampForceKn?: number
+  minClampSetpointKn?: number
+  minClampSetpointSource?: string
   dataStatus?: 'complete' | 'clamp-only' | 'reference'
   source?: string
   tieBarWidthMm?: number
@@ -56,6 +58,20 @@ const verifiedArburgEntries: Record<string, PressSpec> = Object.fromEntries(
 
 const initialCatalog: Record<string, PressSpec> = {
   [arburg.id]: arburg as PressSpec,
+  'arburg-370-u-600-170-reference': {
+    id: 'arburg-370-u-600-170-reference',
+    name: 'ARBURG 370 U 600-170 · riferimento reparto',
+    tonnellaggio: 600 / KN_PER_METRIC_TON,
+    clampForceKn: 600,
+    minClampSetpointKn: 150,
+    minClampSetpointSource: 'Limite inferiore mostrato dal pannello F132 sulla pressa osservata. Verificare sulla propria macchina.',
+    screwDiameters: [30],
+    shotVolumeCm3: 0,
+    maxPressureBar: 0,
+    maxSpeedMmPerS: 0,
+    dataStatus: 'reference',
+    source: '600 kN nominali; vite Ø30 mm. Limiti dell’unità d’iniezione non verificati.',
+  },
   'arburg-320-c-reference': {
     id: 'arburg-320-c-reference',
     name: 'Arburg ALLROUNDER 320 C · riferimento reparto',

@@ -17,7 +17,7 @@ export function buildExportRecipeSnapshot({
   output: Record<string, any> | null;
   drawing: DrawingState;
   fingerprint?: string;
-  press: { id: string; name: string; tonnellaggio: number; shotVolumeCm3: number; maxPressureBar: number; maxSpeedMmPerS: number } | null;
+  press: { id: string; name: string; tonnellaggio: number; shotVolumeCm3: number; maxPressureBar: number; maxSpeedMmPerS: number; minClampSetpointKn?: number; minClampSetpointSource?: string } | null;
   screwDiameterMm: number | null;
   material: { id: string; name: string; densityGPerCm3?: number; meltIndex?: number | null; recommendedTemperatureC?: number | null } | null;
 }): RecipeSnapshot {
@@ -63,6 +63,10 @@ export function buildExportRecipeSnapshot({
             shotVolumeCm3: press.shotVolumeCm3,
             maxPressureBar: press.maxPressureBar,
             maxSpeedMmPerS: press.maxSpeedMmPerS,
+            ...(press.minClampSetpointKn !== undefined ? {
+              minClampSetpointKn: press.minClampSetpointKn,
+              minClampSetpointSource: press.minClampSetpointSource,
+            } : {}),
           },
         }
       : undefined,
