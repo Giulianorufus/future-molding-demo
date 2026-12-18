@@ -1,2 +1,2 @@
 // src/data/pressCatalog/pressCatalogVersion.ts
-export const PRESS_CATALOG_VERSION = "arburg-press-catalog-v1";
+export const PRESS_CATALOG_VERSION = "arburg-press-catalog-v2";

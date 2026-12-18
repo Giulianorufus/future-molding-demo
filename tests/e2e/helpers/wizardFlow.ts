@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import path from 'path';
 
-export async function completeWizard(page: Page) {
+export async function completeWizard(page: Page, press = { label: 'Arburg 370 U', screw: '22 mm' }) {
   const stepPath = path.resolve(process.cwd(), 'public', 'sample-drawings', 'Frutto (1).stp');
 
   await page.goto('/#/wizard');
@@ -23,8 +23,8 @@ export async function completeWizard(page: Page) {
 
   const pressSelectors = page.getByRole('combobox');
   await pressSelectors.nth(0).selectOption({ label: 'ARBURG' });
-  await pressSelectors.nth(1).selectOption({ label: 'Arburg 370 U' });
-  await pressSelectors.nth(2).selectOption({ label: '22 mm' });
+  await pressSelectors.nth(1).selectOption({ label: press.label });
+  await pressSelectors.nth(2).selectOption({ label: press.screw });
   await page.getByRole('button', { name: 'Avanti', exact: true }).click();
 
   await page.getByRole('button', { name: /PP \(Polipropilene\)/ }).click();

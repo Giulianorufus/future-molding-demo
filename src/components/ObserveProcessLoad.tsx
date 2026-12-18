@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { compareObservedRuns, type ComparisonFinding, type ComparisonMetric, type ObservedComparison } from '@/engine/processComparison/compareObservedRuns'
+import ClampEvidence from './ClampEvidence'
+import type { RecipeSnapshot } from '@/engine/recipeExport/recipeTypes'
 import { listObservedComparisons, saveObservedComparison } from '@/services/observedComparisonArchive'
 
 const metricLabels = { clamp: 'Forza di chiusura', peak: 'Picco di pressione in iniezione', cycle: 'Tempo ciclo' }
@@ -42,10 +44,11 @@ function ObservedResult({ record }: { record: ObservedComparison }) {
   </div>
 }
 
-export default function ObserveProcessLoad({ revisionId }: { revisionId: string }) {
+export default function ObserveProcessLoad({ revisionId, snapshot }: { revisionId: string; snapshot: RecipeSnapshot }) {
   const [records, setRecords] = useState<ObservedComparison[]>([])
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [unreadable, setUnreadable] = useState(false)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -57,7 +60,7 @@ export default function ObserveProcessLoad({ revisionId }: { revisionId: string 
       setRecords(result.records)
       setReady(true)
       if (result.invalidCount) setError('Alcune verifiche salvate non sono leggibili.')
-    }).catch(() => { if (!cancelled) setError('Impossibile leggere l’archivio delle verifiche.') })
+    }).catch(() => { if (!cancelled) { setUnreadable(true); setError('Impossibile leggere l’archivio delle verifiche.') } })
     return () => { cancelled = true }
   }, [revisionId])
 
@@ -94,6 +97,7 @@ export default function ObserveProcessLoad({ revisionId }: { revisionId: string 
   }
   return <section aria-label="Carico pressa e stampo" className="mt-4 space-y-3 rounded-lg border border-slate-300 p-3">
     <h3 className="font-semibold">Carico pressa e stampo</h3>
+    <ClampEvidence estimateTon={snapshot.output?.tonnellaggioRequired ?? null} snapshot={snapshot} records={records} archived loading={!ready} unreadable={unreadable} />
     <p className="text-sm">Confronta due serie reali della stessa stampata, A di riferimento e B di prova. Usa le letture della pressa, non i valori stimati dall’app. Il confronto non calcola usura e non cambia la ricetta.</p>
     {!open && <button className="fm-action" type="button" disabled={!ready} onClick={() => { setOpen(true); setStatus('') }}>Registra confronto A/B</button>}
     {open && <form onSubmit={submit} className="space-y-3 text-sm">

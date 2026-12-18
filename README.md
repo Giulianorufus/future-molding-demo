@@ -45,6 +45,17 @@ Prima di distribuirla verificare il pacchetto sul sistema operativo di destinazi
 
 Il CAD descrive un pezzo singolo: cavita' e canali sono configurazione dello stampo. La simulazione e' qualitativa e non sostituisce un solver Moldflow validato.
 
+## Lettura della forza di chiusura
+
+Il riepilogo separa la stima del motore dal minimo impostabile sul comando macchina.
+Un minimo non documentato resta sconosciuto. Se la stima è sotto il minimo,
+non si converte automaticamente in un setpoint. La scheda osservata ARBURG
+370 U 600-170, vite Ø30, usa 600 kN nominali e 150 kN indicati dal pannello F132
+come estremo inferiore; i limiti dell'iniezione non sono documentati nella scheda.
+Nella versione salvata si vede l’ultima serie B conforme di un confronto
+sullo stesso assetto, con il riferimento impostato o misurato e il conteggio
+dei campioni. Non è una validazione del minimo necessario.
+
 ## Qualità e carico della stampata
 
 In una versione archiviata, **Carico pressa e stampo** confronta due serie registrate
