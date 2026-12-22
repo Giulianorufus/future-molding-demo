@@ -1,3 +1,4 @@
+import DiagnosiContestuale from './DiagnosiContestuale'
 import { readRecipeProcessValues } from '@/engine/recipeProcessValues'
 import { useEffect, useState } from 'react'
 import { getRecipeDrawingKey, useDrawingStore } from '@/stores/drawingStore'
@@ -11,6 +12,16 @@ import GuidedDefectDiagnosis from '@/components/GuidedDefectDiagnosis'
 import { DEFECT_GUIDES, DEFECT_CATEGORIES, getDefectGuide, searchDefectGuides, type DefectCategory } from '@/engine/knowledge/guidedDiagnosis'
 
 export default function DifettiPage() {
+  const [mesh, setMesh] = useState(false)
+  return <>
+    <button className="mb-3 rounded border px-3 py-2" onClick={() => setMesh(!mesh)}>
+      {mesh ? 'Torna alla diagnosi guidata' : 'Diagnosi contestuale sulla mesh'}
+    </button>
+    {mesh ? <DiagnosiContestuale /> : <DiagnosiGuidata />}
+  </>
+}
+
+function DiagnosiGuidata() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<DefectCategory | ''>('')
   const selectedDefectId = useDefectsStore(s => s.selectedDefectId)

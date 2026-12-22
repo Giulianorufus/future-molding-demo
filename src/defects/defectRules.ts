@@ -1,4 +1,4 @@
-export type DefectId = "short_shot" | "flash" | "sink" | "warpage";
+export type DefectId = "short_shot" | "burn_mark" | "flash" | "sink" | "warpage";
 
 export type DefectSeverity = "low" | "medium" | "high";
 
@@ -16,11 +16,9 @@ export type DefectFix = {
   notes: string[];
 };
 
-const sev = (s: DefectSeverity) => (s === "low" ? 1 : s === "medium" ? 2 : 3);
-
-// Pure function: deterministically map defect + severity -> suggested partial patch
-export function applyDefectFix(defect: DefectId, severity: DefectSeverity): DefectFix {
-  const k = sev(severity);
+// Severity is recorded for diagnosis; it does not scale unvalidated correction proposals.
+export function applyDefectFix(defect: DefectId, _severity: DefectSeverity): DefectFix {
+  const k = 2;
 
   switch (defect) {
     case "short_shot":
@@ -55,6 +53,12 @@ export function applyDefectFix(defect: DefectId, severity: DefectSeverity): Defe
           "Riduci picchi di pressione/velocità e pressione/tempo di pack.",
           "Se persiste: verifica forza di chiusura e parallelismo stampo.",
         ],
+      };
+
+    case "burn_mark":
+      return {
+        delta: { injectionSpeed_pct: -5 * k },
+        notes: ["Riduce la velocità d'iniezione; non modifica le temperature del materiale."],
       };
 
     case "sink":

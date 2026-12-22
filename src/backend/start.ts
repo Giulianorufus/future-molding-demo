@@ -2,7 +2,7 @@ import { app } from './server'
 import { computeCalcEngineHash } from '../engine/calcEngine'
 
 const port = Number(process.env.PORT ?? 4000)
-const host = process.env.BACKEND_HOST ?? '127.0.0.1'
+const host = process.env.BACKEND_HOST ?? process.env.HOST ?? '127.0.0.1'
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT non valida.')
 
 async function start() {

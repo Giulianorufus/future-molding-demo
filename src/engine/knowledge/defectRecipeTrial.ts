@@ -1,4 +1,5 @@
-import { applyDefectFix } from '../../defects/defectRules'
+// Guided single-variable trials keep their original conservative steps, independent of severity.
+const trialStepPct = { sinkTime: 8, flashPressure: -5 } as const
 import { positiveProcessValue } from '../recipeProcessValues'
 import type { DiagnosticAnswers } from './guidedDiagnosis'
 
@@ -41,7 +42,7 @@ export function proposeDefectRecipeTrial(
   if (current === null || minimum === null || maximum === null) return null
   if (kind === 'time') {
     if (minimum > current || current >= maximum) return null
-    const adjustment = applyDefectFix('sink', 'low').delta?.packTime_pct ?? 0
+    const adjustment = trialStepPct.sinkTime
     const after = Math.min(maximum, Math.round(current * (1 + adjustment / 100) * 100) / 100)
     if (after <= current) return null
     return {
@@ -54,7 +55,7 @@ export function proposeDefectRecipeTrial(
   const ceiling = Math.min(maximum, positiveProcessValue(window.pressMaximum) ?? maximum)
   if (minimum >= current || current > ceiling) return null
 
-  const adjustment = applyDefectFix('flash', 'low').delta?.packPressure_pct ?? 0
+  const adjustment = trialStepPct.flashPressure
   const after = Math.max(minimum, Math.round(current * (1 + adjustment / 100)))
   if (after >= current) return null
 

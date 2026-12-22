@@ -82,6 +82,7 @@ export interface CalcInput {
   mold?: MoldInput;
   machine: MachineInput;
   material: MaterialInput;
+  injectionSpeedOverride?: string | number;
 }
 
 export interface TemperatureOutput {

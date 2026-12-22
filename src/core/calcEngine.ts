@@ -6,7 +6,7 @@
  * Keep this file free of independent molding formulas.
  */
 import { calcolaParametri as calculateUnified } from '../engine/calcEngine'
-import { linearScrewSpeedToFlowCm3s } from '../engine/units/injectionFlow'
+import { flowToScrewSpeedMmPerS, linearScrewSpeedToFlowCm3s } from '../engine/units/injectionFlow'
 import type { MoldInput } from '../engine/calcTypes'
 import type { CadAnalysisMeta } from '../types/cadAnalysisMeta'
 
@@ -16,6 +16,7 @@ export type CalculationInput = {
   shotVolumeCm3?: number
   projectedAreaCm2?: number
   cavityCount?: number
+  injectionSpeedOverride?: string | number
   mold?: MoldInput
   geometryHash?: string | null
   press?: {
@@ -42,6 +43,9 @@ export type CalculationResult = {
   vpSwitchPercentOfShot: number | null
   pressureBar: number
   screwDiameterMm: number
+  // Archived recipes can predate the linear speed fields. snapshot values are optional.
+  screwVelocityMmPerS?: number
+  velocityMmPerS?: number
   injectionFlowCm3s: number
   switchoverMs: number | null
   times: { injectionMs: number; coolingMs: number | null }
@@ -82,6 +86,7 @@ export function calcolaParametri(input: CalculationInput, _context?: CalcContext
         ?? undefined,
       maxShotVolume_cm3: press?.maxShotVolumeCm3,
     },
+    injectionSpeedOverride: input.injectionSpeedOverride,
     mold: input.mold ?? { cavityCount: input.cavityCount },
     geometry: {
       volumePezzo_cm3: input.volumeCm3,
@@ -103,7 +108,9 @@ export function calcolaParametri(input: CalculationInput, _context?: CalcContext
     vpSwitchPercentOfShot: typeof out.vpSwitchPercentOfShot === 'number' ? out.vpSwitchPercentOfShot : null,
     pressureBar: Math.round(toFinite(out.pressioneIniezione, 0)),
     screwDiameterMm: screw,
-    injectionFlowCm3s: Math.round(flowCm3s),
+    injectionFlowCm3s: flowCm3s,
+    screwVelocityMmPerS: flowToScrewSpeedMmPerS(flowCm3s, screw),
+    velocityMmPerS: flowToScrewSpeedMmPerS(flowCm3s, screw),
     switchoverMs,
     times: {
       injectionMs: Math.max(1, Math.round(fillSec * 1000)),
