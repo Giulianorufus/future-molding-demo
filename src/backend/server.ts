@@ -142,9 +142,10 @@ if (devEnabled) {
 
 // Start (only when run directly)
 const PORT = process.env.PORT || 4000;
+const HOST = process.env.HOST || "127.0.0.1";
 if (typeof require !== 'undefined' && require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Server running on http://${HOST}:${PORT}`);
     // optional: verify calc engine integrity if expected hash provided
     (async () => {
       try {

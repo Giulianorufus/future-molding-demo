@@ -5,9 +5,41 @@ import path from "path";
 
 const HOST = process.env.HOST || "localhost";
 const PORT = Number(process.env.PORT || 5173);
+const TUNNEL_HOST = process.env.TUNNEL_HOST?.trim();
+const API_PROXY_TARGET = process.env.API_PROXY_TARGET?.trim();
+
+function installTunnelGuards(middlewares: { use: (...args: any[]) => void }) {
+  if (!TUNNEL_HOST) return;
+  middlewares.use((req: any, res: any, next: () => void) => {
+    const requestHost = String(req.headers.host || "").split(":", 1)[0].toLowerCase();
+    if (requestHost !== TUNNEL_HOST.toLowerCase()) {
+      res.statusCode = 421;
+      res.end("Misdirected Request");
+      return;
+    }
+    if (req.url?.split("?", 1)[0].startsWith("/api") && !["GET", "HEAD"].includes(req.method || "")) {
+      res.statusCode = 403;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ error: "Write API disabled for temporary demo" }));
+      return;
+    }
+    next();
+  });
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "temporary-tunnel-demo-guard",
+      configureServer(server) {
+        installTunnelGuards(server.middlewares);
+      },
+      configurePreviewServer(server) {
+        installTunnelGuards(server.middlewares);
+      },
+    },
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
@@ -75,9 +107,31 @@ export default defineConfig({
   server: {
     host: HOST,
     port: PORT,
+    allowedHosts: TUNNEL_HOST ? [TUNNEL_HOST] : [],
+    ...(API_PROXY_TARGET
+      ? {
+          proxy: {
+            "/api": {
+              target: API_PROXY_TARGET,
+              changeOrigin: false,
+            },
+          },
+        }
+      : {}),
   },
   preview: {
     host: process.env.PREVIEW_HOST || HOST,
     port: Number(process.env.PREVIEW_PORT || 8080),
+    allowedHosts: TUNNEL_HOST ? [TUNNEL_HOST] : [],
+    ...(API_PROXY_TARGET
+      ? {
+          proxy: {
+            "/api": {
+              target: API_PROXY_TARGET,
+              changeOrigin: false,
+            },
+          },
+        }
+      : {}),
   },
 });
